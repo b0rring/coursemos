@@ -1,0 +1,65 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '../lib/auth';
+import { Post, ago, toggleLike } from '../lib/posts';
+import { C } from '../lib/theme';
+import PhotoPager from './PhotoPager';
+
+const LONG = 60; // 이보다 길거나 줄바꿈이 있으면 접어서 보여 주고 "더보기"를 단다
+
+// 사진이 주인공인 포스트 카드. 사진은 옆으로 넘기고, 긴 글은 기본으로 접혀 있다.
+export default function PostCard({ p }: { p: Post }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [more, setMore] = useState(false);
+  const liked = !!user && p.likedBy.includes(user.email);
+  const long = p.body.length > LONG || p.body.includes('\n');
+  const open = () => router.push({ pathname: '/post/[id]', params: { id: p.id } });
+
+  return (
+    <View style={s.card}>
+      <View style={s.head}>
+        <Ionicons name="person-circle" size={34} color={C.sub} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.author}>{p.author}</Text>
+          <Text style={s.meta}>{ago(p.at)}</Text>
+        </View>
+      </View>
+      <PhotoPager photos={p.photos} hue={p.hue} label={p.kind} />
+      <View style={s.actions}>
+        <Pressable onPress={() => (user ? toggleLike(p.id, user.email) : router.push('/login'))} hitSlop={8} accessibilityRole="button" accessibilityLabel={liked ? '공감 취소' : '공감'}>
+          <Ionicons name={liked ? 'heart' : 'heart-outline'} size={28} color={liked ? '#E0314B' : C.text} />
+        </Pressable>
+        <Text style={s.count}>{p.likedBy.length}</Text>
+        <Pressable onPress={open} hitSlop={8} accessibilityRole="button" accessibilityLabel="댓글">
+          <Ionicons name="chatbubble-outline" size={26} color={C.text} />
+        </Pressable>
+        <Text style={s.count}>{p.comments.length}</Text>
+      </View>
+      <View style={s.text}>
+        <Pressable onPress={open}><Text style={s.title} numberOfLines={2}>{p.title}</Text></Pressable>
+        <Text style={s.body} numberOfLines={more ? undefined : 2}>{p.body}</Text>
+        {long && (
+          <Pressable onPress={() => setMore(!more)} hitSlop={8} accessibilityRole="button">
+            <Text style={s.more}>{more ? '접기' : '더보기'}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { backgroundColor: C.card, paddingBottom: 18, marginBottom: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  author: { fontSize: 15, fontWeight: '800', color: C.text },
+  meta: { fontSize: 13, color: C.sub },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 10 },
+  count: { fontSize: 15, fontWeight: '700', color: C.text, marginRight: 10 },
+  text: { paddingHorizontal: 14, paddingTop: 6, gap: 2 },
+  title: { fontSize: 18, fontWeight: '800', color: C.text, lineHeight: 25 },
+  body: { fontSize: 15, lineHeight: 22, color: C.sub },
+  more: { fontSize: 14, fontWeight: '800', color: C.main, paddingVertical: 4 },
+});
