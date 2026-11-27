@@ -26,7 +26,6 @@ export default function Tours() {
   const tours = useTours();
   const top = useSafeAreaInsets().top;
   const router = useRouter();
-  const [kind, setKind] = useState<'' | 'tour' | 'consult'>('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const params = useLocalSearchParams<{ region?: string }>();
@@ -40,15 +39,14 @@ export default function Tours() {
   const [sort, setSort] = useState<Sort>('인기순');
 
   const regions = [...new Set(tours.map((t) => t.region))];
-  const count = [kind, region, stay, maxPrice, bizOnly, sort !== '인기순'].filter(Boolean).length;
-  const reset = () => (setKind(''), setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('인기순'));
+  const count = [region, stay, maxPrice, bizOnly, sort !== '인기순'].filter(Boolean).length;
+  const reset = () => (setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('인기순'));
 
   const list = tours
     .filter((t) => (t.title + t.region + t.host).includes(q.trim()))
     .filter((t) => (!region || t.region === region) && (!maxPrice || t.price <= maxPrice) && (!bizOnly || t.business))
-    .filter((t) => !kind || t.type === kind)
     .filter((t) => !stay || (stay === 'day') === (t.days === '당일'))
-    .sort((a, b) => (sort === '인기순' ? b.popularity - a.popularity : sort === '낮은 가격순' ? a.price - b.price : Number(b.id.slice(1)) - Number(a.id.slice(1))));
+    .sort((a, b) => (sort === '인기순' ? b.popularity - a.popularity : sort === '낮은 가격순' ? a.price - b.price : Number(b.id) - Number(a.id)));
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top + 8 }}>
@@ -61,10 +59,6 @@ export default function Tours() {
       </View>
       {open && (
         <View style={s.panel}>
-          <Group title="유형">
-            <Chip label="투어" on={kind === 'tour'} onPress={() => setKind(kind === 'tour' ? '' : 'tour')} />
-            <Chip label="여행 계획 컨설팅" on={kind === 'consult'} onPress={() => setKind(kind === 'consult' ? '' : 'consult')} />
-          </Group>
           <Group title="지역">
             {regions.map((r) => <Chip key={r} label={r} on={region === r} onPress={() => setRegion(region === r ? '' : r)} />)}
           </Group>
@@ -86,9 +80,7 @@ export default function Tours() {
       )}
       <View style={s.quick}>
         <Pressable style={s.qbtn} onPress={() => router.push('/match')} accessibilityRole="button"><Ionicons name="sparkles" size={18} color="#5B3FD0" /><Text style={[s.qtext, { color: '#5B3FD0' }]}>AI 투어 추천</Text></Pressable>
-        <Pressable style={s.qbtn} onPress={() => router.push('/ranking')} accessibilityRole="button"><Ionicons name="trophy" size={18} color="#F5A524" /><Text style={s.qtext}>랭킹</Text></Pressable>
         <Pressable style={s.qbtn} onPress={() => router.push('/dates')} accessibilityRole="button"><Ionicons name="calendar" size={18} color={C.main} /><Text style={s.qtext}>날짜로 찾기</Text></Pressable>
-        <Pressable style={s.qbtn} onPress={() => router.push('/consulting')} accessibilityRole="button"><Ionicons name="chatbubbles" size={18} color="#5B3FD0" /><Text style={s.qtext}>컨설팅</Text></Pressable>
       </View>
       <FlatList
         data={list}

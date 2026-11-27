@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import Chip from '../../components/Chip';
 import RouteMap, { RouteMapHandle } from '../../components/RouteMap';
 import { organizePlan, planText } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Stop, TourType, addTour } from '../../lib/data';
+import { Stop, addTour } from '../../lib/data';
 import { C, PAGE } from '../../lib/theme';
 
 const MAX = 10;
@@ -31,7 +31,6 @@ function Field(p: { label: string; value: string; set: (v: string) => void; mult
 export default function NewTour() {
   const router = useRouter();
   const { user } = useAuth();
-  const [type, setType] = useState<TourType>('tour');
   const [photos, setPhotos] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [region, setRegion] = useState('');
@@ -45,9 +44,9 @@ export default function NewTour() {
   const [busy, setBusy] = useState(false);
   const [stops, setStops] = useState<Stop[]>([]);
   const [place, setPlace] = useState('');
-  const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [day, setDay] = useState(() => new Date(Date.now() + 86400000)); // 기본은 내일
+  const [clock, setClock] = useState(() => new Date(2000, 0, 1, 10, 0)); // 시간만 쓴다
   const map = useRef<RouteMapHandle>(null);
-  const consult = type === 'consult';
 
   const addStop = (lat: number, lng: number, name?: string) => setStops((cur) => [...cur, { lat, lng, name: name || `장소 ${cur.length + 1}` }]);
   const move = (i: number, d: number) =>
@@ -82,25 +81,31 @@ export default function NewTour() {
     setBusy(false);
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!user) return router.replace('/login');
     const p = Number(price), c = Number(cap);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    const time = `${pad(clock.getHours())}:${pad(clock.getMinutes())}`;
+    if (!photos.length) return setErr('사진을 한 장 이상 골라 주세요');
     if (!title.trim() || !region.trim() || !plan.trim()) return setErr('제목, 지역, 일정을 적어 주세요');
-    if (!weekdays.length) return setErr('진행하는 요일을 하나 이상 골라 주세요');
+    if (new Date(`${date}T${time}:00`).getTime() < Date.now()) return setErr('지난 날짜로는 등록할 수 없어요');
     if (price === '' || !(p >= 0) || !(c >= 1)) return setErr('금액과 인원을 숫자로 적어 주세요');
     if (biz && !/^\d{3}-?\d{2}-?\d{5}$/.test(bizNo.trim())) return setErr('사업자는 사업자등록번호(10자리)를 적어야 해요');
-    const id = addTour({ type, title: title.trim(), region: region.trim(), price: p, days: days.trim() || '당일', capacity: c, plan: plan.trim(), business: biz, photos, stops, weekdays, host: user.name, hostEmail: user.email });
-    router.replace({ pathname: '/tour/[id]', params: { id } });
+    setBusy(true);
+    try {
+      const id = await addTour({ title: title.trim(), region: region.trim(), price: p, days: days.trim() || '당일', capacity: c, plan: plan.trim(), business: biz, photos, stops, weekdays: [day.getDay()], date, time });
+      router.replace({ pathname: '/tour/[id]', params: { id } });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '등록하지 못했어요');
+    }
+    setBusy(false);
   };
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: consult ? '컨설팅 등록' : '투어 등록', headerBackTitle: '뒤로' }} />
+      <Stack.Screen options={{ headerShown: true, title: '투어 등록', headerBackTitle: '뒤로' }} />
       <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: PAGE, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={s.row}>
-          <Chip label="투어" on={!consult} onPress={() => setType('tour')} />
-          <Chip label="여행 계획 컨설팅" on={consult} onPress={() => (setType('consult'), setDays('온라인 30분'), setCap('1'))} />
-        </View>
         <View style={s.row}>
           {photos.map((u, i) => (
             <View key={u + i}>
@@ -117,9 +122,9 @@ export default function NewTour() {
             </Pressable>
           )}
         </View>
-        <Field label={consult ? '컨설팅 이름' : '투어 이름'} value={title} set={setTitle} ph="예: 현지인과 걷는 골목 산책" />
+        <Field label={'투어 이름'} value={title} set={setTitle} ph="예: 현지인과 걷는 골목 산책" />
         <Field label="지역" value={region} set={setRegion} ph="예: 전주" />
-        {!consult && (
+        {(
           <View style={{ gap: 8 }}>
             <Text style={s.label}>코스 지도, {stops.length}곳</Text>
             <Text style={s.hint}>지도를 눌러 장소를 찍으면 순서대로 이어져요</Text>
@@ -141,17 +146,14 @@ export default function NewTour() {
         )}
         <Field label="1인 금액 (원)" value={price} set={setPrice} num />
         <Text style={s.hint}>가성비가 좋을수록 인기도가 빠르게 올라가요</Text>
-        <View style={{ gap: 8 }}>
-          <Text style={s.label}>진행하는 요일</Text>
-          <View style={s.row}>
-            {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
-              <Chip key={d} label={d} on={weekdays.includes(i)} onPress={() => setWeekdays(weekdays.includes(i) ? weekdays.filter((x) => x !== i) : [...weekdays, i].sort())} />
-            ))}
-          </View>
+        <View style={s.when}>
+          <Text style={[s.label, { flex: 1 }]}>날짜와 시간</Text>
+          <DateTimePicker value={day} mode="date" display="compact" minimumDate={new Date()} onChange={(_, d) => d && setDay(d)} locale="ko-KR" />
+          <DateTimePicker value={clock} mode="time" display="compact" minuteInterval={5} onChange={(_, d) => d && setClock(d)} locale="ko-KR" />
         </View>
         <Field label="기간" value={days} set={setDays} ph="당일, 1박 2일" />
         <Field label="최대 인원" value={cap} set={setCap} num />
-        <Field label={consult ? '컨설팅 내용' : '투어 일정과 구성'} value={plan} set={setPlan} multi ph="시간대별로 적어 주세요" />
+        <Field label={'투어 일정과 구성'} value={plan} set={setPlan} multi ph="시간대별로 적어 주세요" />
         <Pressable style={[s.ai, (busy || !plan.trim()) && { opacity: 0.5 }]} disabled={busy || !plan.trim()} onPress={tidy} accessibilityRole="button">
           <Text style={s.aiText}>{busy ? 'AI가 정리하고 있어요' : 'AI로 일정 정리하기'}</Text>
         </Pressable>
@@ -180,6 +182,7 @@ const s = StyleSheet.create({
   stopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' },
   numText: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  when: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { fontSize: 16, fontWeight: '800', color: C.text },
   hint: { fontSize: 14, color: C.sub },
   input: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },

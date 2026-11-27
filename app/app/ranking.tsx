@@ -3,19 +3,18 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Chip from '../components/Chip';
+import CosmosBadge from '../components/CosmosBadge';
 import { LEVELS, WAYS, levelOf } from '../lib/badge';
 import { usePeople } from '../lib/people';
 import { C, PAGE } from '../lib/theme';
 
-const GRADES = ['금 등급', '은 등급', '동 등급'];
-
-// 진행자 랭킹: 금·은·동 등급별 인기도 순위와 산정 기준
+// 진행자 랭킹: 인기도 순위. 코스모스 꽃잎이 1장에서 8장까지 피어요
 export default function Ranking() {
   const router = useRouter();
-  const [grade, setGrade] = useState('');
+  const [verified, setVerified] = useState(false);
   const people = usePeople()
     .filter((p) => p.tours.length > 0)
-    .filter((p) => !grade || levelOf(p.popularity).name === grade);
+    .filter((p) => !verified || levelOf(p.popularity).verified);
 
   return (
     <>
@@ -27,10 +26,10 @@ export default function Ranking() {
         contentContainerStyle={{ padding: PAGE, gap: 10 }}
         ListHeaderComponent={
           <View style={{ gap: 10, marginBottom: 6 }}>
-            <Text style={s.intro}>인증된 로컬 가이드. 투어 신청, 후기 평점, 포스트 공감으로 금·은·동 등급을 받아요. 은 등급부터 인증 표시가 붙어요.</Text>
+            <Text style={s.intro}>코스모스는 꽃잎이 8장이에요. 확정된 신청, 후기 평점, 포스트 공감으로 인기도가 쌓이면 꽃잎이 1장씩 피고 색이 바뀌어요. 5잎부터 인증 표시가 붙어요.</Text>
             <View style={s.row}>
-              <Chip label="전체" on={!grade} onPress={() => setGrade('')} />
-              {GRADES.map((g) => <Chip key={g} label={g} on={grade === g} onPress={() => setGrade(grade === g ? '' : g)} />)}
+              <Chip label="전체" on={!verified} onPress={() => setVerified(false)} />
+              <Chip label="인증 5잎 이상" on={verified} onPress={() => setVerified(!verified)} />
             </View>
           </View>
         }
@@ -47,19 +46,17 @@ export default function Ranking() {
                 </View>
               </View>
             ))}
-            <Text style={s.wtext}>등급 기준: {LEVELS.filter((l) => l.min > 0).map((l) => `${l.name} ${l.min}점`).reverse().join(', ')}</Text>
+            <Text style={s.wtext}>잎 기준: {[...LEVELS].reverse().map((l) => `${l.petals}잎 ${l.min}점`).join(', ')}</Text>
           </View>
         }
         renderItem={({ item: p, index }) => {
-          const lv = levelOf(p.popularity);
           return (
             <Pressable style={s.item} onPress={() => router.push({ pathname: '/user/[key]', params: { key: p.key } })} accessibilityRole="button">
               <Text style={[s.rank, index < 3 && { color: C.main }]}>{index + 1}</Text>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.name}>{p.name}</Text>
                 <View style={s.line}>
-                  {lv.verified && <Ionicons name="shield-checkmark" size={14} color={C.main} />}
-                  <Text style={s.meta}>{lv.name}</Text>
+                  <CosmosBadge popularity={p.popularity} size={22} />
                   <Text style={s.meta}>투어 {p.tours.length}개</Text>
                 </View>
               </View>

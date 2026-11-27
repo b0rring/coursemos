@@ -1,1 +1,24 @@
-{ "expo": { "name": "코스모스", "slug": "coursemos", "scheme": "coursemos", "version": "1.0.0", "orientation": "portrait", "userInterfaceStyle": "light", "plugins": ["expo-router", ["expo-image-picker", { "photosPermission": "투어와 포스트 사진을 고르기 위해 앨범을 사용해요." }]], "web": { "bundler": "metro" } } }
+{
+  "expo": {
+    "name": "코스모스",
+    "slug": "coursemos",
+    "scheme": "coursemos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "투어와 포스트 사진을 고르기 위해 앨범을 사용해요."
+        }
+      ],
+      "expo-video",
+      "@react-native-community/datetimepicker"
+    ],
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

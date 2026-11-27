@@ -54,7 +54,7 @@ export async function translateTexts(texts: string[], target: string): Promise<s
 export type Pick = { id: string; reason: string };
 
 // 원하는 여행을 적으면 AI가 투어 목록에서 잘 맞는 것을 골라 이유와 함께 돌려준다.
-export async function matchTours(query: string, tours: { id: string; type: string; region: string; price: number; days: string; title: string; plan: string }[]): Promise<Pick[]> {
+export async function matchTours(query: string, tours: { id: string; region: string; price: number; days: string; title: string; plan: string }[]): Promise<Pick[]> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 40000);
   try {

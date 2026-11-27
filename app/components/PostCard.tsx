@@ -5,6 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { Post, ago, toggleLike } from '../lib/posts';
 import { C } from '../lib/theme';
+import { usePeople } from '../lib/people';
+import Avatar from './Avatar';
+import CosmosBadge from './CosmosBadge';
 import PhotoPager from './PhotoPager';
 import TranslateButton from './TranslateButton';
 import { useTranslation } from '../lib/translate';
@@ -16,23 +19,26 @@ export default function PostCard({ p }: { p: Post }) {
   const router = useRouter();
   const { user } = useAuth();
   const [more, setMore] = useState(false);
+  const author = usePeople().find((x) => x.key === p.authorId);
+  const pop = author?.popularity ?? 0;
   const tr = useTranslation([p.title, p.body]);
-  const liked = !!user && p.likedBy.includes(user.email);
+  const liked = !!user && p.likedBy.includes(user.id);
   const long = p.body.length > LONG || p.body.includes('\n');
   const open = () => router.push({ pathname: '/post/[id]', params: { id: p.id } });
 
   return (
     <View style={s.card}>
-      <Pressable style={s.head} onPress={() => router.push({ pathname: '/user/[key]', params: { key: p.authorEmail ?? p.author } })} accessibilityRole="button">
-        <Ionicons name="person-circle" size={34} color={C.sub} />
+      <Pressable style={s.head} onPress={() => router.push({ pathname: '/user/[key]', params: { key: p.authorId } })} accessibilityRole="button">
+        <Avatar uri={author?.avatar} size={34} />
         <View style={{ flex: 1 }}>
           <Text style={s.author}>{p.author}</Text>
           <Text style={s.meta}>{ago(p.at)}</Text>
         </View>
+        <CosmosBadge popularity={pop} size={22} />
       </Pressable>
       <PhotoPager photos={p.photos} hue={p.hue} label={p.kind} />
       <View style={s.actions}>
-        <Pressable onPress={() => (user ? toggleLike(p.id, user.email) : router.push('/login'))} hitSlop={8} accessibilityRole="button" accessibilityLabel={liked ? '공감 취소' : '공감'}>
+        <Pressable onPress={() => (user ? toggleLike(p.id).catch(() => {}) : router.push('/login'))} hitSlop={8} accessibilityRole="button" accessibilityLabel={liked ? '공감 취소' : '공감'}>
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={28} color={liked ? '#E0314B' : C.text} />
         </Pressable>
         <Text style={s.count}>{p.likedBy.length}</Text>

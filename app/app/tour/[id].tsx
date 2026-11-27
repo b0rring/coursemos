@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import CosmosBadge from '../../components/CosmosBadge';
 import PhotoPager from '../../components/PhotoPager';
 import RouteMap from '../../components/RouteMap';
 import TranslateButton from '../../components/TranslateButton';
 import { useAuth } from '../../lib/auth';
 import { openRoom } from '../../lib/chat';
-import { addReview, applyTour, useApps, useReviews, useTours, won } from '../../lib/data';
-import { tourKey } from '../../lib/people';
+import { addReview, applyTour, useApps, useReviews, useTours, when, won } from '../../lib/data';
+import { tourKey, usePeople } from '../../lib/people';
 import { reportTarget } from '../../lib/report';
 import { C, PAGE } from '../../lib/theme';
 import { useTranslation } from '../../lib/translate';
@@ -37,26 +38,41 @@ export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTours().find((x) => x.id === id);
   const { user } = useAuth();
-  const mine = useApps().find((a) => a.tourId === id && a.email === user?.email);
+  const mine = useApps().find((a) => a.tourId === id && a.userId === user?.id);
   const reviews = useReviews().filter((r) => r.tourId === id);
+  const pop = usePeople().find((p) => p.key === (t ? tourKey(t) : ''))?.popularity ?? 0;
   const [n, setN] = useState(1);
   const [rating, setRating] = useState(5);
   const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const tr = useTranslation([t?.title ?? '', t?.plan ?? '']);
   if (!t) return <Text style={{ padding: PAGE }}>투어를 찾을 수 없어요</Text>;
 
-  const isHost = !!user && t.hostEmail === user.email;
-  const reviewed = !!user && reviews.some((r) => r.email === user.email);
-  const need = (f: () => void) => (user ? f() : router.push('/login'));
+  const isHost = !!user && t.hostId === user.id;
+  const reviewed = !!user && reviews.some((r) => r.userId === user.id);
   const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : '';
+
+  // 서버에 보내는 일은 실패할 수 있어서 안내를 보여 준다
+  const act = async (f: () => Promise<unknown>) => {
+    if (!user) return router.push('/login');
+    setErr('');
+    setBusy(true);
+    try {
+      await f();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '처리하지 못했어요');
+    }
+    setBusy(false);
+  };
 
   return (
     <>
       <Stack.Screen
         options={{
           headerShown: true,
-          title: t.type === 'consult' ? '컨설팅' : '투어',
+          title: '투어',
           headerBackTitle: '뒤로',
           headerRight: () => (
             <Pressable onPress={() => reportTarget('tour', t.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel="신고">
@@ -66,34 +82,33 @@ export default function Detail() {
         }}
       />
       <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <PhotoPager photos={t.photos} hue={t.hue} label={t.type === 'consult' ? '컨설팅' : undefined} />
+        <PhotoPager photos={t.photos} hue={t.hue} biz={t.business} />
         <View style={s.body}>
           <View style={s.line}>
             <Ionicons name="location" size={18} color={C.main} />
             <Text style={s.region}>{t.region}</Text>
-            {t.business && (
-              <View style={s.biz}>
-                <Ionicons name="shield-checkmark" size={14} color={C.biz} />
-                <Text style={s.bizText}>사업자 등록</Text>
-              </View>
-            )}
           </View>
           <Text style={s.title}>{tr.shown[0]}</Text>
           <Pressable style={s.line} onPress={() => router.push({ pathname: '/user/[key]', params: { key: tourKey(t) } })} accessibilityRole="button">
-            <Ionicons name="person-circle-outline" size={18} color={C.main} />
             <Text style={[s.meta, { color: C.main, fontWeight: '800' }]}>{t.host}</Text>
+            <CosmosBadge popularity={pop} size={22} />
           </Pressable>
           <View style={s.line}><Ionicons name="flame-outline" size={18} color={C.sub} /><Text style={s.meta}>인기도 {t.popularity}</Text></View>
+          {!!when(t) && <View style={s.line}><Ionicons name="calendar-outline" size={18} color={C.sub} /><Text style={s.meta}>{when(t)}</Text></View>}
           <View style={s.line}><Ionicons name="time-outline" size={18} color={C.sub} /><Text style={s.meta}>{t.days}</Text></View>
           <View style={s.line}><Ionicons name="people-outline" size={18} color={C.sub} /><Text style={s.meta}>최대 {t.capacity}명</Text></View>
           <Text style={s.price}>{won(t.price)} <Text style={s.meta}>1인</Text></Text>
           {!isHost && (
-            <Pressable style={s.ask} onPress={() => need(() => router.push({ pathname: '/chat/[id]', params: { id: openRoom(user!.email, t.host, t.title) } }))} accessibilityRole="button">
+            <Pressable
+              style={s.ask}
+              onPress={() => act(async () => router.push({ pathname: '/chat/[id]', params: { id: await openRoom(t.hostId, t.title) } }))}
+              accessibilityRole="button"
+            >
               <Ionicons name="chatbubble-ellipses-outline" size={20} color={C.main} />
               <Text style={s.askText}>진행자에게 문의하기</Text>
             </Pressable>
           )}
-          <Text style={s.h2}>{t.type === 'consult' ? '컨설팅 내용' : '투어 일정'}</Text>
+          <Text style={s.h2}>투어 일정</Text>
           <Timeline plan={tr.shown[1]} />
           {t.stops.length > 0 && (
             <>
@@ -115,7 +130,7 @@ export default function Detail() {
             <View style={s.done}>
               <Text style={s.doneText}>신청했어요, {mine.status}</Text>
               <Text style={s.meta}>{mine.people}명, {won(t.price * mine.people)}</Text>
-              <Text style={s.meta}>{mine.status === '대기' ? '진행자가 확정하면 확정으로 바뀌어요' : '진행자가 확정했어요'}</Text>
+              <Text style={s.meta}>{mine.status === '대기' ? '진행자가 확정하면 알려 드려요' : '진행자가 확정했어요'}</Text>
             </View>
           ) : (
             <>
@@ -124,11 +139,12 @@ export default function Detail() {
                 <Text style={s.n}>{n}명</Text>
                 <Pressable style={s.sb} onPress={() => setN(Math.min(t.capacity, n + 1))} accessibilityLabel="인원 늘리기"><Text style={s.sbt}>+</Text></Pressable>
               </View>
-              <Pressable style={s.go} onPress={() => need(() => applyTour(t.id, n, user!.email, user!.name))} accessibilityRole="button">
+              <Pressable style={[s.go, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => act(() => applyTour(t.id, n))} accessibilityRole="button">
                 <Text style={s.goText}>{user ? `${won(t.price * n)} 신청하기` : '로그인하고 신청하기'}</Text>
               </Pressable>
             </>
           )}
+          {!!err && <Text style={s.err}>{err}</Text>}
 
           <Text style={s.h2}>후기 {reviews.length}{avg ? `, 평균 ${avg}점` : ''}</Text>
           {mine?.status === '확정' && !reviewed && (
@@ -141,11 +157,7 @@ export default function Detail() {
                 ))}
               </View>
               <TextInput style={s.input} placeholder="어떠셨나요?" value={text} onChangeText={setText} multiline />
-              <Pressable
-                style={s.go}
-                onPress={() => text.trim() && (addReview({ tourId: t.id, email: user!.email, author: user!.name, rating, text: text.trim() }), setText(''))}
-                accessibilityRole="button"
-              >
+              <Pressable style={s.go} onPress={() => text.trim() && act(async () => (await addReview({ tourId: t.id, rating, text: text.trim() }), setText('')))} accessibilityRole="button">
                 <Text style={s.goText}>후기 남기기</Text>
               </Pressable>
             </View>
@@ -165,8 +177,6 @@ export default function Detail() {
 
 const s = StyleSheet.create({
   body: { padding: PAGE, gap: 8 },
-  ask: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: C.main, paddingHorizontal: 18, marginTop: 6 },
-  askText: { fontSize: 16, fontWeight: '800', color: C.main },
   tl: { flexDirection: 'row', gap: 12 },
   tlTime: { width: 52, fontSize: 15, fontWeight: '900', color: C.main },
   tlText: { flex: 1, fontSize: 16, lineHeight: 24, color: C.text },
@@ -174,9 +184,9 @@ const s = StyleSheet.create({
   num: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' },
   numText: { color: '#fff', fontSize: 13, fontWeight: '900' },
   stopName: { fontSize: 16, color: C.text },
+  ask: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: C.main, paddingHorizontal: 18, marginTop: 6 },
+  askText: { fontSize: 16, fontWeight: '800', color: C.main },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  biz: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.bizSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, marginLeft: 6 },
-  bizText: { fontSize: 13, fontWeight: '800', color: C.biz },
   region: { fontSize: 15, fontWeight: '700', color: C.main },
   title: { fontSize: 24, fontWeight: '900', color: C.text },
   meta: { fontSize: 15, color: C.sub },
@@ -189,6 +199,7 @@ const s = StyleSheet.create({
   n: { fontSize: 22, fontWeight: '800', minWidth: 60, textAlign: 'center' },
   go: { minHeight: 56, borderRadius: 14, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   goText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  err: { color: C.warn, fontSize: 15, fontWeight: '700' },
   done: { backgroundColor: C.bizSoft, borderRadius: 14, padding: 16, gap: 4, marginTop: 16 },
   doneText: { fontSize: 18, fontWeight: '800', color: C.biz },
   form: { gap: 8, backgroundColor: C.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.line },

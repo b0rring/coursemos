@@ -32,17 +32,13 @@ export default function Settings() {
       <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: PAGE, gap: 12 }}>
         <Text style={s.h2}>호스트</Text>
         <Row icon="shield-checkmark-outline" title="사업자 등록" sub="사업자라면 투어를 등록할 때 사업자 표시를 켜 주세요" onPress={() => router.push('/tour/new')} />
-        <Row icon="albums-outline" title="내 투어 관리" sub="등록한 투어와 받은 신청을 프로필에서 확인해요" onPress={() => router.navigate('/profile')} />
+        <Row icon="albums-outline" title="내 투어 관리" sub="등록한 투어와 받은 신청을 프로필에서 확인하고 확정해요" onPress={() => router.navigate('/profile')} />
         <Row icon="trophy-outline" title="랭킹" sub="인기도 순위를 확인해요" onPress={() => router.push('/ranking')} />
-        <Row icon="map-outline" title="지역 지도" sub="지역별로 둘러보기" onPress={() => router.push('/regions')} />
         <Row icon="sparkles-outline" title="AI 도우미" sub="매칭, 번역, 계획서 정리, 안전 감지" onPress={() => router.push('/ai')} />
 
         <Text style={s.h2}>앱 설정</Text>
-        <Row icon="notifications-outline" title="푸시 알림" right={<Switch value={prefs.push} onValueChange={(v) => setPref('push', v)} />} />
-        <Row icon="moon-outline" title="야간 알림 받지 않기" right={<Switch value={prefs.quietNight} onValueChange={(v) => setPref('quietNight', v)} />} />
+        <Row icon="notifications-outline" title="앱 안 알림 보이기" right={<Switch value={prefs.push} onValueChange={(v) => setPref('push', v)} />} />
         <LangPicker />
-        <Row icon="card-outline" title="결제 수단" sub="등록된 카드가 없어요" />
-        <Row icon="headset-outline" title="고객센터" sub="평일 09:00 – 19:00" />
 
         {user ? (
           <Pressable style={s.out} onPress={() => (logout(), router.back())} accessibilityRole="button"><Text style={s.outText}>로그아웃</Text></Pressable>

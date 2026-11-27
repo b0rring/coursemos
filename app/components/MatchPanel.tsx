@@ -20,7 +20,7 @@ export default function MatchPanel() {
     setErr('');
     setBusy(true);
     try {
-      setPicks(await matchTours(query, tours.map((t) => ({ id: t.id, type: t.type, region: t.region, price: t.price, days: t.days, title: t.title, plan: t.plan }))));
+      setPicks(await matchTours(query, tours.map((t) => ({ id: t.id, region: t.region, price: t.price, days: t.days, title: t.title, plan: t.plan }))));
     } catch (e) {
       setErr(e instanceof Error ? e.message : '추천하지 못했어요');
     }

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import Toast from '../components/Toast';
 import { useAuth } from '../lib/auth';
 import { C } from '../lib/theme';
 
@@ -10,6 +11,7 @@ export default function Root() {
   return (
     <>
       <StatusBar style="dark" />
+      <Toast />
       {/* 헤더는 화면마다 켜는데, 투명하게 두면 첫 요소가 헤더 밑에 깔려 가려져서 색을 채운 불투명 헤더로 둔다 */}
       <Stack
         screenOptions={{

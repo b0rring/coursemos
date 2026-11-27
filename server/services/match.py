@@ -45,7 +45,7 @@ def match_tours(query: str, tours: list[dict]) -> dict:
     tours = tours[:40]
     ids = {str(t.get("id")) for t in tours}
     items = "\n".join(
-        f'id={t.get("id")} | {t.get("type")} | {t.get("region")} | {t.get("price")}원 | {t.get("days")} | {str(t.get("title"))[:60]} | {str(t.get("plan"))[:150]}'.replace("\n", " ")
+        f'id={t.get("id")} | {t.get("region")} | {t.get("price")}원 | {t.get("days")} | {str(t.get("title"))[:60]} | {str(t.get("plan"))[:150]}'.replace("\n", " ")
         for t in tours
     )
     try:

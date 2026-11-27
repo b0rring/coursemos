@@ -19,12 +19,12 @@ export default function PostDetail() {
   const [text, setText] = useState('');
   const tr = useTranslation([p?.title ?? '', p?.body ?? '']);
   if (!p) return <Text style={{ padding: PAGE }}>글을 찾을 수 없어요</Text>;
-  const liked = !!user && p.likedBy.includes(user.email);
+  const liked = !!user && p.likedBy.includes(user.id);
 
-  const like = () => (user ? toggleLike(p.id, user.email) : router.push('/login'));
+  const like = () => (user ? toggleLike(p.id).catch(() => {}) : router.push('/login'));
   const send = () => {
     if (!user) return router.push('/login');
-    if (text.trim()) (addComment(p.id, user.name, text.trim()), setText(''));
+    if (text.trim()) (addComment(p.id, text.trim()).catch(() => {}), setText(''));
   };
 
   return (

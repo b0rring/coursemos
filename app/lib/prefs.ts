@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-// 앱 설정 스위치. 푸시 알림은 알림 기능이 생기면 이 값을 따른다.
-export type Prefs = { push: boolean; quietNight: boolean };
+// 앱 설정 스위치. push는 앱 안에 새 알림을 띄울지 정한다.
+export type Prefs = { push: boolean };
 const KEY = 'coursemos.prefs.v1';
-let prefs: Prefs = { push: true, quietNight: false };
+let prefs: Prefs = { push: true };
 const subs = new Set<() => void>();
 AsyncStorage.getItem(KEY)
   .then((raw) => {

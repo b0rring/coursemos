@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Chip from '../../components/Chip';
 import { useAuth } from '../../lib/auth';
+import { isVideo } from '../../lib/net';
 import { KINDS, Kind, addPost } from '../../lib/posts';
 import { C, PAGE } from '../../lib/theme';
 
@@ -18,18 +19,25 @@ export default function NewPost() {
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true, selectionLimit: MAX - photos.length });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.7, allowsMultipleSelection: true, selectionLimit: MAX - photos.length, videoMaxDuration: 60 });
     if (!r.canceled) setPhotos([...photos, ...r.assets.map((a) => a.uri)].slice(0, MAX));
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!user) return router.replace('/login');
-    if (!photos.length) return setErr('사진을 한 장 이상 골라 주세요');
+    if (!photos.length) return setErr('사진이나 동영상을 하나 이상 골라 주세요');
     if (!title.trim() || !body.trim()) return setErr('제목과 내용을 적어 주세요');
-    const id = addPost({ title: title.trim(), kind, body: body.trim(), photos, author: user.name, authorEmail: user.email });
-    router.replace({ pathname: '/post/[id]', params: { id } });
+    setBusy(true);
+    try {
+      const id = await addPost({ title: title.trim(), kind, body: body.trim(), photos });
+      router.replace({ pathname: '/post/[id]', params: { id } });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '올리지 못했어요');
+    }
+    setBusy(false);
   };
 
   return (
@@ -39,7 +47,7 @@ export default function NewPost() {
         <View style={s.photos}>
           {photos.map((u, i) => (
             <View key={u + i} style={s.thumbWrap}>
-              <Image source={{ uri: u }} style={s.thumb} />
+              {isVideo(u) ? <View style={[s.thumb, s.add]}><Ionicons name="videocam" size={30} color={C.sub} /></View> : <Image source={{ uri: u }} style={s.thumb} />}
               {i === 0 && <Text style={s.first}>대표</Text>}
               <Pressable style={s.del} onPress={() => setPhotos(photos.filter((_, n) => n !== i))} hitSlop={6} accessibilityRole="button" accessibilityLabel="사진 빼기">
                 <Ionicons name="close" size={16} color="#fff" />
@@ -57,7 +65,7 @@ export default function NewPost() {
         <TextInput style={[s.input, { fontSize: 20, fontWeight: '800' }]} placeholder="제목" value={title} onChangeText={setTitle} />
         <TextInput style={[s.input, { minHeight: 140, textAlignVertical: 'top' }]} placeholder="여행 이야기, 팁, 상담 글을 자유롭게 적어 주세요" multiline value={body} onChangeText={setBody} />
         {!!err && <Text style={s.err}>{err}</Text>}
-        <Pressable style={s.go} onPress={submit} accessibilityRole="button"><Text style={s.goText}>올리기</Text></Pressable>
+        <Pressable style={[s.go, busy && { opacity: 0.6 }]} disabled={busy} onPress={submit} accessibilityRole="button"><Text style={s.goText}>{busy ? '올리고 있어요' : '올리기'}</Text></Pressable>
       </ScrollView>
     </>
   );

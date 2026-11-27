@@ -11,7 +11,7 @@ export default function Chats() {
   const top = useSafeAreaInsets().top;
   const router = useRouter();
   const { user } = useAuth();
-  const rooms = useRooms().filter((r) => r.owner === user?.email);
+  const rooms = useRooms();
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top + 8 }}>
@@ -24,7 +24,7 @@ export default function Chats() {
         </View>
       ) : (
         <FlatList
-          data={rooms}
+          data={[...rooms].sort((a, b) => (b.msgs[b.msgs.length - 1]?.at ?? 0) - (a.msgs[a.msgs.length - 1]?.at ?? 0))}
           keyExtractor={(r) => r.id}
           renderItem={({ item: r }) => {
             const last = r.msgs[r.msgs.length - 1];
@@ -32,7 +32,7 @@ export default function Chats() {
               <Pressable style={s.row} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: r.id } })} accessibilityRole="button">
                 <Ionicons name="person-circle" size={48} color={C.sub} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={s.name}>{r.with}</Text>
+                  <Text style={s.name}>{r.withName}</Text>
                   {!!r.tourTitle && <Text style={s.tour} numberOfLines={1}>{r.tourTitle}</Text>}
                   <Text style={s.last} numberOfLines={1}>{last ? last.text : '대화를 시작해 보세요'}</Text>
                 </View>

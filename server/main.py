@@ -1,11 +1,15 @@
+import asyncio
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import hub
+import store
+from routes import UPLOADS, router, user_from
 from services import llm
 from services.match import match_tours
 from services.plan import organize_plan
@@ -15,6 +19,31 @@ from services.translate import translate
 load_dotenv()
 app = FastAPI(title="코스모스")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(router)
+app.mount("/files", StaticFiles(directory=UPLOADS), name="files")  # 올린 사진
+
+
+@app.on_event("startup")
+async def startup():
+    hub.bind_loop(asyncio.get_running_loop())
+    store.seed()
+
+
+@app.websocket("/ws")
+async def ws(socket: WebSocket, token: str = ""):
+    """로그인한 사람의 실시간 연결: 새 메시지, 알림, 목록 변경을 밀어 준다."""
+    user = user_from(token)
+    if not user:
+        await socket.close(code=4401)
+        return
+    await hub.connect(user["id"], socket)
+    try:
+        while True:
+            await socket.receive_text()  # 앱이 보내는 핑을 받아 연결을 유지한다
+    except WebSocketDisconnect:
+        pass
+    finally:
+        hub.disconnect(user["id"], socket)
 
 
 @app.get("/health")
@@ -60,7 +89,7 @@ def translate_texts(body: TranslateIn):
 
 class MatchIn(BaseModel):
     query: str
-    tours: list[dict]  # [{id, type, region, price, days, title, plan}]
+    tours: list[dict]  # [{id, region, price, days, title, plan}]
 
 
 @app.post("/match")
