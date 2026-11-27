@@ -3,6 +3,9 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import PhotoPager from '../../components/PhotoPager';
+import TranslateButton from '../../components/TranslateButton';
+import { useTranslation } from '../../lib/translate';
+import { reportTarget } from '../../lib/report';
 import { useAuth } from '../../lib/auth';
 import { addComment, ago, toggleLike, usePosts } from '../../lib/posts';
 import { C, PAGE } from '../../lib/theme';
@@ -14,6 +17,7 @@ export default function PostDetail() {
   const { user } = useAuth();
   const router = useRouter();
   const [text, setText] = useState('');
+  const tr = useTranslation([p?.title ?? '', p?.body ?? '']);
   if (!p) return <Text style={{ padding: PAGE }}>글을 찾을 수 없어요</Text>;
   const liked = !!user && p.likedBy.includes(user.email);
 
@@ -25,20 +29,21 @@ export default function PostDetail() {
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: '포스트', headerBackTitle: '뒤로' }} />
+      <Stack.Screen options={{ headerShown: true, title: '포스트', headerBackTitle: '뒤로', headerRight: () => (<Pressable onPress={() => reportTarget('post', p.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel="신고"><Ionicons name="flag-outline" size={22} color={C.sub} /></Pressable>) }} />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.card }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
           <PhotoPager photos={p.photos} hue={p.hue} label={p.kind} />
           <View style={s.body}>
             <Text style={s.kind}>{p.kind}</Text>
-            <Text style={s.title}>{p.title}</Text>
+            <Text style={s.title}>{tr.shown[0]}</Text>
             <View style={s.byline}>
               <Ionicons name="person-circle" size={32} color={C.sub} />
               <Text style={s.author}>{p.author}</Text>
               <Text style={s.meta}>{ago(p.at)}</Text>
             </View>
             <View style={s.rule} />
-            <Text style={s.text}>{p.body}</Text>
+            <Text style={s.text}>{tr.shown[1]}</Text>
+            <TranslateButton lang={tr.lang} translated={tr.translated} busy={tr.busy} err={tr.err} onPress={tr.toggle} />
             <Pressable style={[s.like, liked && s.likeOn]} onPress={like} accessibilityRole="button">
               <Ionicons name={liked ? 'heart' : 'heart-outline'} size={22} color={liked ? '#fff' : C.main} />
               <Text style={[s.likeText, liked && { color: '#fff' }]}>공감 {p.likedBy.length}</Text>

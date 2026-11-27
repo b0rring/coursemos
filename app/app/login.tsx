@@ -1,6 +1,6 @@
 import { Link, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { login } from '../lib/auth';
 import { C, PAGE } from '../lib/theme';
 
@@ -20,9 +20,9 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ headerShown: true, title: '로그인', headerBackTitle: '뒤로' }} />
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <Text style={s.h1}>코스모스</Text>
         <Text style={s.sub}>동네 사람이 직접 여는 가벼운 투어</Text>
         <TextInput style={s.input} placeholder="이메일" autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} />
@@ -33,7 +33,7 @@ export default function Login() {
           <Pressable style={s.link} accessibilityRole="button"><Text style={s.linkText}>처음이세요? 가입하기</Text></Pressable>
         </Link>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Chip from '../../components/Chip';
@@ -24,21 +25,28 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 export default function Tours() {
   const tours = useTours();
   const top = useSafeAreaInsets().top;
+  const router = useRouter();
+  const [kind, setKind] = useState<'' | 'tour' | 'consult'>('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const params = useLocalSearchParams<{ region?: string }>();
   const [region, setRegion] = useState('');
+  useEffect(() => {
+    if (params.region) (setRegion(params.region), setOpen(true));
+  }, [params.region]);
   const [stay, setStay] = useState<'' | 'day' | 'night'>('');
   const [maxPrice, setMaxPrice] = useState(0);
   const [bizOnly, setBizOnly] = useState(false);
   const [sort, setSort] = useState<Sort>('인기순');
 
   const regions = [...new Set(tours.map((t) => t.region))];
-  const count = [region, stay, maxPrice, bizOnly, sort !== '인기순'].filter(Boolean).length;
-  const reset = () => (setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('인기순'));
+  const count = [kind, region, stay, maxPrice, bizOnly, sort !== '인기순'].filter(Boolean).length;
+  const reset = () => (setKind(''), setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('인기순'));
 
   const list = tours
     .filter((t) => (t.title + t.region + t.host).includes(q.trim()))
     .filter((t) => (!region || t.region === region) && (!maxPrice || t.price <= maxPrice) && (!bizOnly || t.business))
+    .filter((t) => !kind || t.type === kind)
     .filter((t) => !stay || (stay === 'day') === (t.days === '당일'))
     .sort((a, b) => (sort === '인기순' ? b.popularity - a.popularity : sort === '낮은 가격순' ? a.price - b.price : Number(b.id.slice(1)) - Number(a.id.slice(1))));
 
@@ -53,6 +61,10 @@ export default function Tours() {
       </View>
       {open && (
         <View style={s.panel}>
+          <Group title="유형">
+            <Chip label="투어" on={kind === 'tour'} onPress={() => setKind(kind === 'tour' ? '' : 'tour')} />
+            <Chip label="여행 계획 컨설팅" on={kind === 'consult'} onPress={() => setKind(kind === 'consult' ? '' : 'consult')} />
+          </Group>
           <Group title="지역">
             {regions.map((r) => <Chip key={r} label={r} on={region === r} onPress={() => setRegion(region === r ? '' : r)} />)}
           </Group>
@@ -72,6 +84,12 @@ export default function Tours() {
           {count > 0 && <Pressable onPress={reset} style={s.reset} accessibilityRole="button"><Text style={s.resetText}>필터 모두 지우기</Text></Pressable>}
         </View>
       )}
+      <View style={s.quick}>
+        <Pressable style={s.qbtn} onPress={() => router.push('/match')} accessibilityRole="button"><Ionicons name="sparkles" size={18} color="#5B3FD0" /><Text style={[s.qtext, { color: '#5B3FD0' }]}>AI 투어 추천</Text></Pressable>
+        <Pressable style={s.qbtn} onPress={() => router.push('/ranking')} accessibilityRole="button"><Ionicons name="trophy" size={18} color="#F5A524" /><Text style={s.qtext}>랭킹</Text></Pressable>
+        <Pressable style={s.qbtn} onPress={() => router.push('/dates')} accessibilityRole="button"><Ionicons name="calendar" size={18} color={C.main} /><Text style={s.qtext}>날짜로 찾기</Text></Pressable>
+        <Pressable style={s.qbtn} onPress={() => router.push('/consulting')} accessibilityRole="button"><Ionicons name="chatbubbles" size={18} color="#5B3FD0" /><Text style={s.qtext}>컨설팅</Text></Pressable>
+      </View>
       <FlatList
         data={list}
         keyExtractor={(t) => t.id}
@@ -89,6 +107,9 @@ const s = StyleSheet.create({
   filter: { minHeight: 48, minWidth: 48, flexDirection: 'row', gap: 4, borderRadius: 12, borderWidth: 1, borderColor: C.main, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   filterOn: { backgroundColor: C.main },
   filterText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: PAGE, paddingTop: 12 },
+  qbtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
+  qtext: { fontSize: 14, fontWeight: '800', color: C.text },
   panel: { margin: PAGE, marginBottom: 0, padding: 14, gap: 14, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line },
   gtitle: { fontSize: 14, fontWeight: '800', color: C.sub },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

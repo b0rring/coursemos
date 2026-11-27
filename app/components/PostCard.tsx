@@ -6,6 +6,8 @@ import { useAuth } from '../lib/auth';
 import { Post, ago, toggleLike } from '../lib/posts';
 import { C } from '../lib/theme';
 import PhotoPager from './PhotoPager';
+import TranslateButton from './TranslateButton';
+import { useTranslation } from '../lib/translate';
 
 const LONG = 60; // 이보다 길거나 줄바꿈이 있으면 접어서 보여 주고 "더보기"를 단다
 
@@ -14,19 +16,20 @@ export default function PostCard({ p }: { p: Post }) {
   const router = useRouter();
   const { user } = useAuth();
   const [more, setMore] = useState(false);
+  const tr = useTranslation([p.title, p.body]);
   const liked = !!user && p.likedBy.includes(user.email);
   const long = p.body.length > LONG || p.body.includes('\n');
   const open = () => router.push({ pathname: '/post/[id]', params: { id: p.id } });
 
   return (
     <View style={s.card}>
-      <View style={s.head}>
+      <Pressable style={s.head} onPress={() => router.push({ pathname: '/user/[key]', params: { key: p.authorEmail ?? p.author } })} accessibilityRole="button">
         <Ionicons name="person-circle" size={34} color={C.sub} />
         <View style={{ flex: 1 }}>
           <Text style={s.author}>{p.author}</Text>
           <Text style={s.meta}>{ago(p.at)}</Text>
         </View>
-      </View>
+      </Pressable>
       <PhotoPager photos={p.photos} hue={p.hue} label={p.kind} />
       <View style={s.actions}>
         <Pressable onPress={() => (user ? toggleLike(p.id, user.email) : router.push('/login'))} hitSlop={8} accessibilityRole="button" accessibilityLabel={liked ? '공감 취소' : '공감'}>
@@ -39,13 +42,14 @@ export default function PostCard({ p }: { p: Post }) {
         <Text style={s.count}>{p.comments.length}</Text>
       </View>
       <View style={s.text}>
-        <Pressable onPress={open}><Text style={s.title} numberOfLines={2}>{p.title}</Text></Pressable>
-        <Text style={s.body} numberOfLines={more ? undefined : 2}>{p.body}</Text>
+        <Pressable onPress={open}><Text style={s.title} numberOfLines={2}>{tr.shown[0]}</Text></Pressable>
+        <Text style={s.body} numberOfLines={more ? undefined : 2}>{tr.shown[1]}</Text>
         {long && (
           <Pressable onPress={() => setMore(!more)} hitSlop={8} accessibilityRole="button">
             <Text style={s.more}>{more ? '접기' : '더보기'}</Text>
           </Pressable>
         )}
+        <TranslateButton lang={tr.lang} translated={tr.translated} busy={tr.busy} err={tr.err} onPress={tr.toggle} />
       </View>
     </View>
   );
