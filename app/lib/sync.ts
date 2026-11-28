@@ -1,13 +1,13 @@
 import { BASE, api, getToken } from './net';
 import { get, patch } from './state';
-import type { Application, Msg, Note, Post, PublicUser, Review, Room, Tour, TravelRecord } from './types';
+import type { Application, Msg, Note, Post, PublicUser, Review, Room, Tour, TravelRecord, TravelRequest } from './types';
 
 // 서버의 내용을 앱으로 가져오고, 실시간 연결(웹소켓)로 바뀐 것을 따라간다.
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshAll() {
   try {
-    const s = await api<{ tours: Tour[]; reviews: Review[]; posts: Post[]; apps: Application[]; users: PublicUser[]; records: TravelRecord[] }>('/sync');
+    const s = await api<{ tours: Tour[]; reviews: Review[]; posts: Post[]; apps: Application[]; users: PublicUser[]; records: TravelRecord[]; myFavs: string[]; requests: TravelRequest[] }>('/sync');
     patch({ ...s, online: true, loaded: true });
     if (getToken()) {
       const [r, n] = await Promise.all([api<{ rooms: Room[] }>('/rooms'), api<{ items: Note[] }>('/notifications')]);

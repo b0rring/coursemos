@@ -15,6 +15,7 @@ from routes import UPLOADS, router, user_from
 from services import llm
 from services.match import match_tours
 from services.plan import organize_plan
+from services.censor import check as censor
 from services.safety import check_safety
 
 load_dotenv()
@@ -83,7 +84,14 @@ class SafetyIn(BaseModel):
 
 @app.post("/safety")
 def safety(body: SafetyIn):
-    return check_safety(body.text)
+    # 규칙으로 걸리는 것은 AI를 기다리지 않고 바로 알리고, AI가 안 될 때도 규칙 결과로 답한다
+    bad = censor(body.text)
+    if bad:
+        return {"risky": True, "reason": bad["message"], "by": "rules"}
+    try:
+        return check_safety(body.text)
+    except Exception:
+        return {"risky": False, "reason": "", "by": "rules"}
 
 
 class MatchIn(BaseModel):

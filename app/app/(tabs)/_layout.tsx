@@ -22,11 +22,11 @@ function PlusButton() {
   const router = useRouter();
   const { user } = useAuth();
   const bottom = useSafeAreaInsets().bottom;
-  const pick = (path: '/tour/new' | '/post/new') => {
+  const pick = (path: '/tour/new' | '/post/new' | '/request/new') => {
     setOpen(false);
     go(router, user ? path : '/login');
   };
-  const Item = ({ icon, title, sub, path }: { icon: Icon; title: string; sub: string; path: '/tour/new' | '/post/new' }) => (
+  const Item = ({ icon, title, sub, path }: { icon: Icon; title: string; sub: string; path: '/tour/new' | '/post/new' | '/request/new' }) => (
     <Pressable style={s.item} onPress={() => pick(path)} accessibilityRole="button">
       <View style={s.ic}><Ionicons name={icon} size={24} color={C.main} /></View>
       <View style={{ flex: 1 }}>
@@ -53,6 +53,7 @@ function PlusButton() {
             </View>
             <Item icon="map-outline" title="투어 등록" sub="내가 여는 투어를 올려요" path="/tour/new" />
             <Item icon="create-outline" title="포스트 작성" sub="여행 이야기와 팁을 써요" path="/post/new" />
+            <Item icon="search-outline" title="코스 구인글" sub="가고 싶은 동네의 코스를 부탁해요" path="/request/new" />
           </Pressable>
         </Pressable>
       </Modal>

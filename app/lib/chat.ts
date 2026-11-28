@@ -13,6 +13,11 @@ export async function openRoom(withId: string, tourTitle = ''): Promise<string> 
   return r.id;
 }
 
+export async function leaveRoom(roomId: string) {
+  await api(`/rooms/${roomId}/leave`, { body: {} });
+  await refreshAll();
+}
+
 // 보내면 서버가 상대에게 바로 전달하고, 앱 밖 결제와 연락을 유도하는 말은 양쪽에게 경고를 붙인다
 export async function sendMsg(roomId: string, text: string) {
   const r = await api<{ id: string; warn: string }>(`/rooms/${roomId}/messages`, { body: { text } });

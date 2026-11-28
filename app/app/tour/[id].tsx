@@ -11,8 +11,9 @@ import PhotoPager from '../../components/PhotoPager';
 import RouteMap from '../../components/RouteMap';
 import { useAuth } from '../../lib/auth';
 import { openRoom } from '../../lib/chat';
+import FavButton from '../../components/FavButton';
 import { ask } from '../../lib/confirm';
-import { addReview, deleteTour, useApps, useReviews, useTours, when, won } from '../../lib/data';
+import { addReview, cancelApp, deleteTour, useApps, useReviews, useTours, when, won } from '../../lib/data';
 import { go } from '../../lib/nav';
 import { tourKey, usePeople } from '../../lib/people';
 import { reportTarget } from '../../lib/report';
@@ -53,7 +54,7 @@ export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTours().find((x) => x.id === id);
   const { user } = useAuth();
-  const mine = useApps().find((a) => a.tourId === id && a.userId === user?.id);
+  const mine = useApps().find((a) => a.tourId === id && a.userId === user?.id && a.status !== '취소');
   const reviews = useReviews().filter((r) => r.tourId === id);
   const people = usePeople();
   const host = people.find((p) => p.key === (t ? tourKey(t) : ''));
@@ -69,7 +70,7 @@ export default function Detail() {
   const isHost = !!user && t.hostId === user.id;
   const reviewed = !!user && reviews.some((r) => r.userId === user.id);
   const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : '';
-  const canApply = !isHost && !mine;
+  const canApply = !isHost && !mine && !t.closed;
 
   // 서버에 보내는 일은 실패할 수 있어서 안내를 보여 준다
   const act = async (f: () => Promise<unknown>) => {
@@ -92,6 +93,7 @@ export default function Detail() {
           <Pressable style={[s.round, { left: 12, top: top + 12 }]} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="뒤로">
             <Ionicons name="chevron-back" size={22} color={C.text} />
           </Pressable>
+          <FavButton id={t.id} size={22} style={{ position: 'absolute', right: 60, top: top + 12, width: 44, height: 44, borderRadius: 22 }} />
           <Pressable style={[s.round, { right: 12, top: top + 12 }]} onPress={() => reportTarget('tour', t.id)} accessibilityRole="button" accessibilityLabel="신고하기">
             <Ionicons name="flag-outline" size={20} color={C.sub} />
           </Pressable>
@@ -148,8 +150,13 @@ export default function Detail() {
               <Text style={s.doneText}>결제하고 신청했어요, {mine.status === '대기' ? '확정 대기' : '확정'}</Text>
               <Text style={s.doneSub}>{mine.people}명, {won(mine.amount || t.price)}</Text>
               <Text style={s.doneSub}>{mine.status === '대기' ? '진행자가 확정하면 알려 드려요' : '진행자가 확정했어요'}</Text>
+              <Btn tone="plain" label="신청 취소" style={{ minHeight: 46, marginTop: 6 }} onPress={async () => {
+                if (!(await ask('신청을 취소할까요?', '진행자에게 알림이 가요', '신청 취소'))) return;
+                try { await cancelApp(mine.id); } catch (e) { setErr(e instanceof Error ? e.message : '취소하지 못했어요'); }
+              }} />
             </View>
           ) : null}
+          {t.closed && !mine && !isHost && <View style={s.done}><Text style={[s.doneText, { color: C.warnText }]}>마감된 투어예요</Text><Text style={s.doneSub}>이미 한 팀이 결제해서 더 받을 수 없어요. 취소가 생기면 다시 열려요</Text></View>}
           {!!err && <Text style={s.err}>{err}</Text>}
         </View>
 

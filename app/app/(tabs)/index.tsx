@@ -6,7 +6,8 @@ import Avatar from '../../components/Avatar';
 import CosmosBadge from '../../components/CosmosBadge';
 import PostCard from '../../components/PostCard';
 import TabHeader, { Bell, IconButton } from '../../components/TabHeader';
-import { useTours, won } from '../../lib/data';
+import { useReviews, useTours, won } from '../../lib/data';
+import { postScore, tourScore } from '../../lib/hot';
 import { go } from '../../lib/nav';
 import { photoUrl } from '../../lib/net';
 import { useOnline } from '../../lib/notify';
@@ -41,10 +42,11 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
 
   const regions = ['전체', ...[...new Set(tours.map((t) => t.region))].slice(0, 8)];
-  const popular = [...tours].sort((a, b) => b.popularity - a.popularity).filter((t) => region === '전체' || t.region === region);
+  const reviews = useReviews();
+  const popular = [...tours].sort((a, b) => tourScore(b, reviews) - tourScore(a, reviews)).filter((t) => region === '전체' || t.region === region);
   const hot = popular.slice(0, 6);
   const top3 = people.filter((p) => p.tours.length > 0).slice(0, 3);
-  const posts = [...usePosts()].sort((a, b) => b.likedBy.length - a.likedBy.length || b.at - a.at).slice(0, 1);
+  const posts = [...usePosts()].sort((a, b) => postScore(b) - postScore(a)).slice(0, 1);
   const search = () => go(router, { pathname: '/match', params: { q: q.trim() } });
 
   return (
@@ -114,12 +116,13 @@ export default function Home() {
           <Text style={[s.empty, { paddingHorizontal: PAGE }]}>{tours.length ? '이 지역에는 아직 투어가 없어요' : '아직 등록된 투어가 없어요. 가운데 + 버튼으로 첫 투어를 올려 보세요'}</Text>
         )}
 
-        {top3.length > 0 && (
+        {(
           <View style={s.rank}>
             <View style={s.rankHead}>
               <Text style={s.rankTitle}>이번 달 랭킹</Text>
               <Pressable style={s.more} onPress={() => go(router, '/ranking')} accessibilityRole="button"><Text style={s.moreText}>전체 보기</Text></Pressable>
             </View>
+            {!top3.length && <Text style={[s.empty, { paddingVertical: 18, textAlign: 'center' }]}>투어를 연 진행자가 생기면 랭킹이 나와요</Text>}
             {top3.map((p) => (
               <Pressable key={p.key} style={s.rankRow} onPress={() => go(router, { pathname: '/user/[key]', params: { key: p.key } })} accessibilityRole="button">
                 <Text style={s.rankNo}>{people.filter((x) => x.tours.length > 0).indexOf(p) + 1}</Text>

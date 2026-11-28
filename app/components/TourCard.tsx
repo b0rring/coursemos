@@ -6,6 +6,7 @@ import { photoUrl } from '../lib/net';
 import { tourKey, usePeople } from '../lib/people';
 import { C } from '../lib/theme';
 import CosmosBadge from './CosmosBadge';
+import FavButton from './FavButton';
 
 // 투어 한 줄 카드: 왼쪽에 사진, 오른쪽에 지역, 기간, 제목, 진행자와 금액 (투어 1회 금액)
 export default function TourCard({ t, thumb = 92 }: { t: Tour; thumb?: number }) {
@@ -16,11 +17,15 @@ export default function TourCard({ t, thumb = 92 }: { t: Tour; thumb?: number })
     <Pressable style={s.card} onPress={() => go(router, { pathname: '/tour/[id]', params: { id: t.id } })} accessibilityRole="button">
       <View style={[s.photo, { width: thumb, height: thumb, backgroundColor: `hsl(${t.hue},45%,86%)` }]}>
         {!!t.photos[0] && <Image source={{ uri: photoUrl(t.photos[0]) }} style={{ flex: 1 }} />}
+        <FavButton id={t.id} size={16} style={{ position: 'absolute', top: 4, right: 4 }} />
       </View>
       <View style={s.body}>
         <View style={s.top}>
           <Text style={s.region} numberOfLines={1}>{t.region}  {t.days}</Text>
-          {t.business && <Text style={s.biz}>사업자</Text>}
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {t.closed && <Text style={s.closed}>마감</Text>}
+            {t.business && <Text style={s.biz}>사업자</Text>}
+          </View>
         </View>
         <Text style={s.title} numberOfLines={2}>{t.title}</Text>
         {!!date && <Text style={s.date}>{date}</Text>}
@@ -43,6 +48,7 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   region: { flexShrink: 1, fontSize: 13, fontWeight: '800', color: C.main },
   biz: { fontSize: 11, fontWeight: '800', color: C.bizText, backgroundColor: C.bizSoft, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
+  closed: { fontSize: 11, fontWeight: '800', color: C.warnText, backgroundColor: C.warnSoft, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
   title: { fontSize: 16, fontWeight: '800', lineHeight: 22, color: C.text },
   date: { fontSize: 13, color: C.sub },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', gap: 8 },

@@ -9,6 +9,7 @@ import Header, { HeaderIcon } from '../../components/Header';
 import PhotoPager from '../../components/PhotoPager';
 import { tagsOf } from '../../components/PostCard';
 import { useAuth } from '../../lib/auth';
+import { censor } from '../../lib/censor';
 import { go } from '../../lib/nav';
 import { usePeople } from '../../lib/people';
 import { ask } from '../../lib/confirm';
@@ -25,13 +26,17 @@ export default function PostDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [cerr, setCerr] = useState('');
   if (!p) return <View style={{ flex: 1, backgroundColor: C.bg }}><Header title="포스트" /><Text style={{ padding: PAGE }}>글을 찾을 수 없어요</Text></View>;
   const liked = !!user && p.likedBy.includes(user.id);
 
   const like = () => (user ? toggleLike(p.id).catch(() => {}) : go(router, '/login'));
   const send = () => {
     if (!user) return go(router, '/login');
-    if (text.trim()) (addComment(p.id, text.trim()).catch(() => {}), setText(''));
+    const bad = censor(text);
+    if (bad) return setCerr(bad);
+    setCerr('');
+    if (text.trim()) (addComment(p.id, text.trim()).catch((e) => setCerr(e instanceof Error ? e.message : '')), setText(''));
   };
 
   return (
@@ -89,6 +94,7 @@ export default function PostDetail() {
             ))}
           </View>
         </ScrollView>
+        {!!cerr && <Text style={s.cerr}>{cerr}</Text>}
         <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
           <View style={s.field}>
             <TextInput style={s.input} placeholder="댓글을 남겨 보세요" placeholderTextColor={C.sub} value={text} onChangeText={setText} onSubmitEditing={send} />
@@ -122,6 +128,7 @@ const s = StyleSheet.create({
   cname: { fontSize: 14, fontWeight: '800', color: C.text },
   cago: { fontSize: 12, color: C.sub },
   ctext: { fontSize: 14, lineHeight: 21, color: C.body, marginTop: 2 },
+  cerr: { color: C.warn, fontSize: 13, fontWeight: '700', paddingHorizontal: 16, paddingVertical: 6, backgroundColor: C.card },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card },
   field: { flex: 1, height: 46, borderRadius: 23, backgroundColor: C.soft2, paddingHorizontal: 16, justifyContent: 'center' },
   input: { fontSize: 15, color: C.text },

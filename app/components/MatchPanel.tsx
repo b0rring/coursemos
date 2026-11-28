@@ -15,6 +15,8 @@ export default function MatchPanel({ initial = '' }: { initial?: string }) {
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [off, setOff] = useState(false); // AI가 안 될 때는 검색만 쓴다
+  const [kw, setKw] = useState('');
 
   const run = async (query = q) => {
     setErr('');
@@ -22,7 +24,8 @@ export default function MatchPanel({ initial = '' }: { initial?: string }) {
     try {
       setPicks(await matchTours(query, tours.map((t) => ({ id: t.id, region: t.region, price: t.price, days: t.days, title: t.title, plan: t.plan }))));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '추천하지 못했어요');
+      setOff(true);
+      setErr('');
     }
     setBusy(false);
   };
@@ -46,6 +49,16 @@ export default function MatchPanel({ initial = '' }: { initial?: string }) {
         <Text style={s.goText}>{busy ? 'AI가 찾고 있어요' : picks ? '다시 추천받기' : '추천받기'}</Text>
       </Pressable>
       {!!err && <Text style={s.err}>{err}</Text>}
+      {off && (
+        <View style={{ gap: 10 }}>
+          <Text style={s.err}>지금은 AI 추천을 쓸 수 없어요. 아래 검색으로 찾아 주세요</Text>
+          <View style={s.search}>
+            <Ionicons name="search" size={18} color={C.sub} />
+            <TextInput style={s.searchInput} placeholder="지역이나 투어 이름" placeholderTextColor={C.sub} value={kw} onChangeText={setKw} />
+          </View>
+          {tours.filter((t) => (t.title + t.region + t.host + t.plan).includes(kw.trim())).map((t) => <TourCard key={t.id} t={t} thumb={72} />)}
+        </View>
+      )}
       {picks && !picks.length && <Text style={s.empty}>딱 맞는 투어를 찾지 못했어요. 조건을 조금 바꿔 보세요</Text>}
       {!!picks?.length && <Text style={s.count}>추천 투어 {picks.length}개</Text>}
       {picks?.map((p) => {
@@ -76,5 +89,7 @@ const s = StyleSheet.create({
   count: { fontSize: 14, fontWeight: '800', color: C.sub, marginTop: 6 },
   reason: { flexDirection: 'row', gap: 8, backgroundColor: C.mainSoft, borderRadius: 12, padding: 10, paddingHorizontal: 12 },
   reasonText: { flex: 1, fontSize: 13, lineHeight: 19, color: '#3B2A8F', fontWeight: '700' },
+  search: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: C.field, borderRadius: 14, backgroundColor: '#fff', paddingHorizontal: 14 },
+  searchInput: { flex: 1, fontSize: 15, color: C.text },
   note: { fontSize: 12, color: C.sub },
 });

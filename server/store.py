@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, tour_id INTEGER, user
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, kind TEXT, body TEXT, photos TEXT, hue INTEGER, created REAL);
 CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY, user_id INTEGER, sido TEXT, sigungu TEXT, photo TEXT, created REAL, UNIQUE(user_id, sido, sigungu));
 CREATE TABLE IF NOT EXISTS last_pos(user_id INTEGER PRIMARY KEY, lat REAL, lng REAL, at REAL);
+CREATE TABLE IF NOT EXISTS favs(user_id INTEGER, tour_id INTEGER, PRIMARY KEY(user_id, tour_id));
+CREATE TABLE IF NOT EXISTS room_left(room_id INTEGER, user_id INTEGER, PRIMARY KEY(room_id, user_id));
+CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, owner_id INTEGER, region TEXT, title TEXT, body TEXT, tdate TEXT, days TEXT, budget INTEGER, people INTEGER, closed INTEGER DEFAULT 0, created REAL);
 CREATE TABLE IF NOT EXISTS likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id, user_id));
 CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, text TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY, a_id INTEGER, b_id INTEGER, tour_title TEXT, created REAL);
@@ -43,6 +46,9 @@ with _lock:
         "ALTER TABLE tours ADD COLUMN ttime TEXT DEFAULT ''",
         "ALTER TABLE apps ADD COLUMN amount INTEGER DEFAULT 0",
         "ALTER TABLE apps ADD COLUMN method TEXT DEFAULT ''",
+        "ALTER TABLE requests ADD COLUMN tfrom TEXT DEFAULT ''",
+        "ALTER TABLE requests ADD COLUMN tto TEXT DEFAULT ''",
+        "ALTER TABLE requests ADD COLUMN photos TEXT DEFAULT '[]'",
     ):
         try:
             _conn.execute(sql)

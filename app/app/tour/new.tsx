@@ -7,7 +7,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import BottomBar from '../../components/BottomBar';
 import Btn from '../../components/Btn';
 import Header from '../../components/Header';
-import RouteMap, { RouteMapHandle } from '../../components/RouteMap';
+import RouteMap, { Place, RouteMapHandle } from '../../components/RouteMap';
 import { organizePlan, planText } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Stop, addTour, updateTour, useTours } from '../../lib/data';
@@ -56,6 +56,7 @@ export default function NewTour() {
   const [day, setDay] = useState(() => (old?.date ? new Date(old.date + 'T00:00:00') : new Date(Date.now() + 86400000))); // 기본은 내일
   const [clock, setClock] = useState(() => (old?.time ? new Date(2000, 0, 1, Number(old.time.slice(0, 2)), Number(old.time.slice(3, 5))) : new Date(2000, 0, 1, 10, 0))); // 시간만 쓴다
   const map = useRef<RouteMapHandle>(null);
+  const [found, setFound] = useState<Place[]>([]); // 장소 검색 결과 후보
 
   const addStop = (lat: number, lng: number, name?: string) => setStops((cur) => [...cur, { lat, lng, name: name || `장소 ${cur.length + 1}` }]);
   const move = (i: number, d: number) =>
@@ -70,8 +71,8 @@ export default function NewTour() {
   const find = () => {
     if (!place.trim()) return;
     setErr('');
+    setFound([]);
     map.current?.search(place.trim());
-    setPlace('');
   };
 
   const here = async () => {
@@ -95,7 +96,7 @@ export default function NewTour() {
     try {
       setPlan(planText(await organizePlan(title, plan)));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '정리하지 못했어요');
+      setErr('지금은 AI를 쓸 수 없어요. 적어 둔 글은 그대로 두었으니 시간표를 직접 작성해 주세요');
     }
     setBusy(false);
   };
@@ -188,7 +189,22 @@ export default function NewTour() {
               <Pressable style={s.findBtn} onPress={find} accessibilityRole="button"><Text style={s.findText}>찾기</Text></Pressable>
               <Pressable style={[s.findBtn, { backgroundColor: C.mainSoft }]} onPress={here} accessibilityRole="button" accessibilityLabel="내 위치로 이동"><Ionicons name="locate" size={20} color={C.main} /></Pressable>
             </View>
-            <RouteMap ref={map} stops={stops} onAdd={addStop} onNotFound={() => setErr('그 장소를 찾지 못했어요. 지도를 눌러 직접 찍어 주세요')} height={260} />
+            {found.length > 0 && (
+              <View style={s.results}>
+                <Text style={s.hint}>"{place}" 검색 결과 {found.length}곳, 눌러서 코스에 더해요</Text>
+                {found.map((f, i) => (
+                  <Pressable key={i} style={s.result} onPress={() => { addStop(f.lat, f.lng, f.name); setFound([]); setPlace(''); }} accessibilityRole="button">
+                    <Ionicons name="location-outline" size={18} color={C.main} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.resultName} numberOfLines={1}>{f.name}</Text>
+                      <Text style={s.resultAddr} numberOfLines={1}>{f.address}</Text>
+                    </View>
+                    <Ionicons name="add-circle" size={22} color={C.main} />
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            <RouteMap ref={map} stops={stops} onAdd={addStop} onResults={(items) => { setFound(items); map.current?.goTo(items[0].lat, items[0].lng); }} onNotFound={() => setErr('그 장소를 찾지 못했어요. 지도를 눌러 직접 찍어 주세요')} height={260} />
             {stops.map((st, i) => (
               <View key={i} style={s.stopRow}>
                 <View style={s.num}><Text style={s.numText}>{i + 1}</Text></View>
@@ -243,6 +259,10 @@ const s = StyleSheet.create({
   hint: { fontSize: 13, color: C.sub },
   findBtn: { height: 50, borderRadius: 12, backgroundColor: C.main, paddingHorizontal: 16, justifyContent: 'center' },
   findText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  results: { gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 8, backgroundColor: C.bg },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 6 },
+  resultName: { fontSize: 14, fontWeight: '800', color: C.text },
+  resultAddr: { fontSize: 12, color: C.sub },
   stopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' },
   numText: { color: '#fff', fontSize: 14, fontWeight: '900' },

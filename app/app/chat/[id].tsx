@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Avatar from '../../components/Avatar';
 import CosmosBadge from '../../components/CosmosBadge';
 import Header, { HeaderIcon } from '../../components/Header';
-import { markRead, sendMsg, useRooms } from '../../lib/chat';
+import { censor } from '../../lib/censor';
+import { ask } from '../../lib/confirm';
+import { leaveRoom, markRead, sendMsg, useRooms } from '../../lib/chat';
 import { useTours, when, won } from '../../lib/data';
 import { go } from '../../lib/nav';
 import { usePeople } from '../../lib/people';
@@ -35,6 +37,8 @@ export default function ChatRoom() {
   const send = async () => {
     const t = text.trim();
     if (!t) return;
+    const bad = censor(t);
+    if (bad) return setErr(bad); // 글은 그대로 두고 이유만 보여 준다
     setText('');
     setErr('');
     try {
@@ -47,7 +51,12 @@ export default function ChatRoom() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header border={false} right={<HeaderIcon name="flag-outline" label="신고하기" onPress={() => reportTarget('chat', room.id)} />} title="" />
+      <Header border={false} right={
+          <View style={{ flexDirection: 'row' }}>
+            <HeaderIcon name="flag-outline" label="신고하기" onPress={() => reportTarget('chat', room.id)} />
+            <HeaderIcon name="exit-outline" label="채팅 나가기" onPress={async () => { if (await ask('채팅방을 나갈까요?', '내 목록에서만 사라지고, 상대가 다시 말을 걸면 나타나요', '나가기')) { await leaveRoom(room.id).catch(() => {}); router.back(); } }} />
+          </View>
+        } title="" />
       <View style={s.who}>
         <Pressable style={s.whoRow} onPress={() => go(router, { pathname: '/user/[key]', params: { key: room.withId } })} accessibilityRole="button">
           <Avatar uri={who?.avatar} name={room.withName} size={36} />

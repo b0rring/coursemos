@@ -18,10 +18,14 @@ export type Tour = {
   weekdays: number[]; // 진행하는 요일 (0=일 ... 6=토), 날짜에서 서버가 구한다
   date: string; // 2026-12-05 (예전에 올린 투어는 빈 글)
   time: string; // 10:00
+  closed: boolean; // 한 팀이 결제하면 마감
+  favs: number; // 찜한 사람 수
 };
 // 여행 기록: 시군구 한 칸에 올린 사진 한 장
 export type TravelRecord = { id: string; userId: string; sido: string; sigungu: string; photo: string; at: number };
-export type AppStatus = '대기' | '확정';
+// 코스 구인글: 여행자가 "이런 코스를 알려 주세요"를 올린다
+export type TravelRequest = { id: string; ownerId: string; owner: string; region: string; title: string; body: string; date: string; days: string; budget: number; people: number; closed: boolean; at: number; timeFrom: string; timeTo: string; photos: string[] };
+export type AppStatus = '대기' | '확정' | '취소';
 export type Application = { id: string; tourId: string; people: number; at: number; status: AppStatus; userId: string; name: string; amount: number; method: string };
 export type Review = { id: string; tourId: string; userId: string; author: string; rating: number; text: string; at: number };
 

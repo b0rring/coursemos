@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import Chip from '../components/Chip';
 import Header from '../components/Header';
 import MatchPanel from '../components/MatchPanel';
+import { censor } from '../lib/censor';
 import { organizePlan, planText, safetyCheck } from '../lib/api';
 import { C, PAGE } from '../lib/theme';
 
@@ -63,7 +64,13 @@ export default function Ai() {
             sub="시간과 장소를 대충 적으면 일정표로 정리해요. 투어 등록 화면에서도 쓸 수 있어요."
             ph="예: 10시에 시장에서 모여서 골목 걷고 점심은 각자"
             button="시간표로 정리하기"
-            run={async (t) => planText(await organizePlan('', t))}
+            run={async (t) => {
+              try {
+                return planText(await organizePlan('', t));
+              } catch {
+                throw new Error('지금은 AI를 쓸 수 없어요. 투어 등록 화면에서 일정을 직접 작성해 주세요');
+              }
+            }}
           />
         )}
         {tab === '안전 감지' && (
@@ -75,7 +82,11 @@ export default function Ai() {
             danger={(o) => o.startsWith('주의')}
             run={async (t) => {
               const r = await safetyCheck(t);
-              if (!r) throw new Error('확인하지 못했어요. 서버 연결을 확인해 주세요');
+              if (!r) {
+                // AI나 서버에 닿지 않으면 앱 안의 규칙으로만 확인한다
+                const bad = censor(t);
+                return bad ? `주의가 필요해요.\n${bad}` : 'AI를 쓸 수 없어서 규칙으로만 확인했어요. 전화번호, 계좌번호, 주민등록번호 같은 것은 보이지 않아요.';
+              }
               return r.risky ? `주의가 필요해요.\n${r.reason}` : '특별한 위험은 보이지 않아요.';
             }}
           />

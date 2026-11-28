@@ -5,13 +5,14 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import Chip from '../../components/Chip';
 import TabHeader from '../../components/TabHeader';
 import TourCard from '../../components/TourCard';
-import { useTours } from '../../lib/data';
+import { useReviews, useTours } from '../../lib/data';
+import { tourScore } from '../../lib/hot';
 import { Pos, km, kmText, myPos } from '../../lib/location';
 import { go } from '../../lib/nav';
 import { C, PAGE } from '../../lib/theme';
 
 const PRICES = [30000, 50000, 100000];
-const SORTS = ['최신순', '낮은 가격순', '가까운 순'] as const;
+const SORTS = ['인기순', '최신순', '낮은 가격순', '가까운 순'] as const;
 type Sort = (typeof SORTS)[number];
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -25,6 +26,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 export default function Tours() {
   const tours = useTours();
+  const reviews = useReviews();
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -39,7 +41,7 @@ export default function Tours() {
   const [stay, setStay] = useState<'' | 'day' | 'night'>('');
   const [maxPrice, setMaxPrice] = useState(0);
   const [bizOnly, setBizOnly] = useState(false);
-  const [sort, setSort] = useState<Sort>('최신순');
+  const [sort, setSort] = useState<Sort>('인기순');
   const [pos, setPos] = useState<Pos | null>(null);
   const [locErr, setLocErr] = useState('');
   const pickSort = async (o: Sort) => {
@@ -50,7 +52,7 @@ export default function Tours() {
         setPos(await myPos());
       } catch (e) {
         setLocErr(e instanceof Error ? e.message : '내 위치를 찾지 못했어요');
-        setSort('최신순');
+        setSort('인기순');
       }
     }
   };
@@ -58,14 +60,14 @@ export default function Tours() {
   const far = (t: (typeof tours)[number]) => (pos && t.stops.length ? Math.min(...t.stops.map((p) => km(pos, { lat: p.lat, lng: p.lng }))) : Infinity);
 
   const regions = [...new Set(tours.map((t) => t.region))];
-  const count = [region, stay, maxPrice, bizOnly, sort !== '최신순'].filter(Boolean).length;
-  const reset = () => (setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('최신순'));
+  const count = [region, stay, maxPrice, bizOnly, sort !== '인기순'].filter(Boolean).length;
+  const reset = () => (setRegion(''), setStay(''), setMaxPrice(0), setBizOnly(false), setSort('인기순'));
 
   const list = tours
     .filter((t) => (t.title + t.region + t.host).includes(q.trim()))
     .filter((t) => (!region || t.region === region) && (!maxPrice || t.price <= maxPrice) && (!bizOnly || t.business))
     .filter((t) => !stay || (stay === 'day') === (t.days === '당일'))
-    .sort((a, b) => (sort === '낮은 가격순' ? a.price - b.price : sort === '가까운 순' ? far(a) - far(b) : Number(b.id) - Number(a.id)));
+    .sort((a, b) => (sort === '낮은 가격순' ? a.price - b.price : sort === '가까운 순' ? far(a) - far(b) : sort === '최신순' ? Number(b.id) - Number(a.id) : tourScore(b, reviews) - tourScore(a, reviews)));
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>

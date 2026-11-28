@@ -48,7 +48,7 @@ export default function TabHeader({ title, brand, children }: { title?: string; 
       {brand ? (
         <View style={s.logo}>
           <Cosmos petals={8} color={C.main} size={28} center="#FFD166" />
-          <Text style={s.brand}>cosmos<Text style={{ color: C.main }}>.</Text></Text>
+          <Text style={s.brand}>coursemos<Text style={{ color: C.main }}>.</Text></Text>
         </View>
       ) : (
         <Text style={s.title}>{title}</Text>

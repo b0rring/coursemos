@@ -5,12 +5,14 @@ import { getKakaoKey } from '../lib/api';
 import type { Stop } from '../lib/data';
 import { C } from '../lib/theme';
 
+export type Place = { name: string; address: string; lat: number; lng: number };
 export type RouteMapHandle = { search: (q: string) => void; goTo: (lat: number, lng: number) => void };
 type Props = {
   stops: Stop[];
   height?: number;
   onAdd?: (lat: number, lng: number, name?: string) => void; // 주면 지도를 눌러 장소를 더할 수 있다
   onNotFound?: () => void; // search로 찾지 못했을 때
+  onResults?: (items: Place[]) => void; // search 결과 후보들 (주면 첫 결과를 바로 찍지 않고 고르게 한다)
 };
 
 // 카카오 지도 페이지. 장소마다 번호 핀을 올리고 순서대로 선으로 잇는다.
@@ -60,18 +62,18 @@ window.goTo = function (lat, lng) {
 };
 window.search = function (q) {
   ps.keywordSearch(q, (data, status) => {
-    if (status === kakao.maps.services.Status.OK && data.length) send({ type: 'found', lat: Number(data[0].y), lng: Number(data[0].x), name: data[0].place_name });
+    if (status === kakao.maps.services.Status.OK && data.length) send({ type: 'results', items: data.slice(0, 15).map((d) => ({ name: d.place_name, address: d.road_address_name || d.address_name, lat: Number(d.y), lng: Number(d.x) })) });
     else send({ type: 'notfound' });
   });
 };
 </script></body></html>`;
 
-const RouteMap = forwardRef<RouteMapHandle, Props>(function RouteMap({ stops, height = 260, onAdd, onNotFound }, ref) {
+const RouteMap = forwardRef<RouteMapHandle, Props>(function RouteMap({ stops, height = 260, onAdd, onNotFound, onResults }, ref) {
   const web = useRef<{ injectJavaScript: (s: string) => void } | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const cb = useRef({ onAdd, onNotFound });
-  cb.current = { onAdd, onNotFound };
+  const cb = useRef({ onAdd, onNotFound, onResults });
+  cb.current = { onAdd, onNotFound, onResults };
 
   useEffect(() => {
     getKakaoKey().then(setKey);
@@ -95,6 +97,7 @@ const RouteMap = forwardRef<RouteMapHandle, Props>(function RouteMap({ stops, he
       const m = JSON.parse(e.nativeEvent.data);
       if (m.type === 'ready') setReady(true);
       else if (m.type === 'add' || m.type === 'found') cb.current.onAdd?.(m.lat, m.lng, m.name);
+      else if (m.type === 'results') (cb.current.onResults ? cb.current.onResults(m.items) : cb.current.onAdd?.(m.items[0].lat, m.items[0].lng, m.items[0].name));
       else if (m.type === 'notfound') cb.current.onNotFound?.();
     } catch {}
   };

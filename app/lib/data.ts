@@ -9,7 +9,7 @@ export const useTours = () => useStore('tours');
 export const useApps = () => useStore('apps');
 export const useReviews = () => useStore('reviews');
 
-export type NewTour = Omit<Tour, 'id' | 'popularity' | 'hue' | 'host' | 'hostId'>;
+export type NewTour = Omit<Tour, 'id' | 'popularity' | 'hue' | 'host' | 'hostId' | 'closed' | 'favs'>;
 
 // 폰 안의 사진을 먼저 서버에 올리고, 그 주소로 투어를 만든다
 export async function addTour(t: NewTour): Promise<string> {
@@ -33,6 +33,17 @@ export async function deleteTour(id: string) {
 // 가짜 결제를 마친 뒤 신청한다 (결제 화면에서 부른다)
 export async function applyTour(tourId: string, people: number, method = '카드') {
   await api(`/tours/${tourId}/apply`, { body: { people, method } });
+  await refreshAll();
+}
+
+export async function cancelApp(id: string) {
+  await api(`/apps/${id}/cancel`, { body: {} });
+  await refreshAll();
+}
+
+export const useFavs = () => useStore('myFavs');
+export async function toggleFav(tourId: string) {
+  await api(`/tours/${tourId}/fav`, { body: {} });
   await refreshAll();
 }
 
