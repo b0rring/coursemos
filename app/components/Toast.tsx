@@ -1,3 +1,4 @@
+import { go } from '../lib/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
@@ -24,7 +25,7 @@ export default function Toast() {
   return (
     <Pressable
       style={[s.box, { top: insets.top + 8 }]}
-      onPress={() => (hideToast(), n.link && router.push(n.link as never))}
+      onPress={() => (hideToast(), n.link && go(router, n.link as never))}
       accessibilityRole="button"
       accessibilityLabel={n.text}
     >

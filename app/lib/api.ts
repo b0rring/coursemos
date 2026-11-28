@@ -34,23 +34,6 @@ export async function checkSafety(text: string): Promise<string | null> {
   }
 }
 
-// 글 여러 개를 target 언어(en, ja, zh, ko)로 번역한다. 실패하면 안내 글을 던진다.
-export async function translateTexts(texts: string[], target: string): Promise<string[]> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 40000);
-  try {
-    const r = await fetch(`${BASE}/translate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts, target }), signal: ctl.signal });
-    if (!r.ok) throw new Error('번역에 실패했어요. 잠시 뒤에 다시 시도해 주세요');
-    const d = await r.json();
-    return d.items as string[];
-  } catch (e) {
-    if (e instanceof Error && e.message.startsWith('번역에')) throw e;
-    throw new Error('서버에 연결하지 못했어요. 인터넷을 확인해 주세요');
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export type Pick = { id: string; reason: string };
 
 // 원하는 여행을 적으면 AI가 투어 목록에서 잘 맞는 것을 골라 이유와 함께 돌려준다.

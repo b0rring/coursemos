@@ -51,13 +51,26 @@ export const photoUrl = (u: string) => (u.startsWith('/') ? BASE + u : u);
 export const isVideo = (u: string) => /\.(mp4|mov|m4v)$/i.test(u.split('?')[0]);
 
 // 폰 안의 사진이나 동영상을 서버에 올리고 주소(/files/...)를 돌려준다. 이미 올린 사진이면 그대로 둔다.
-export async function uploadPhoto(uri: string): Promise<string> {
-  if (uri.startsWith('/files/')) return uri;
-  const form = new FormData();
+export function uploadPhoto(uri: string): Promise<string> {
+  if (uri.startsWith('/files/')) return Promise.resolve(uri);
   const video = isVideo(uri);
+  const form = new FormData();
   form.append('file', { uri, name: video ? 'clip' + (uri.match(/\.(mp4|mov|m4v)$/i)?.[0] ?? '.mp4') : 'photo.jpg', type: video ? 'video/mp4' : 'image/jpeg' } as unknown as Blob);
-  const r = await fetch(BASE + '/upload', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: form }).catch(() => null);
-  if (!r) throw new ApiError('서버에 연결하지 못했어요. 인터넷을 확인해 주세요', 0);
-  if (!r.ok) throw new ApiError(r.status === 413 ? '파일이 너무 커요. 사진은 8MB, 동영상은 50MB까지예요' : '올리지 못했어요. 다시 시도해 주세요', r.status);
-  return (await r.json()).url as string;
+  // fetch는 버전에 따라 폰 안 파일을 파일로 보내지 못해서(서버가 422로 거절), 이 방식은 항상 되는 XMLHttpRequest로 올린다
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', BASE + '/upload');
+    if (token) x.setRequestHeader('Authorization', 'Bearer ' + token);
+    x.timeout = 120000;
+    x.onload = () => {
+      if (x.status >= 200 && x.status < 300) {
+        try {
+          return resolve(JSON.parse(x.responseText).url as string);
+        } catch {}
+      }
+      reject(new ApiError(x.status === 413 ? '파일이 너무 커요. 사진은 8MB, 동영상은 50MB까지예요' : '올리지 못했어요. 다시 시도해 주세요', x.status));
+    };
+    x.onerror = x.ontimeout = () => reject(new ApiError('서버에 연결하지 못했어요. 인터넷을 확인해 주세요', 0));
+    x.send(form);
+  });
 }

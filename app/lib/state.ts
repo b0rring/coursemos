@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Application, Note, Post, PublicUser, Review, Room, Tour } from './types';
+import type { Application, Note, Post, PublicUser, Review, Room, Tour, TravelRecord } from './types';
 
 // 서버에서 받아 온 내용을 담아 두는 곳. 화면은 아래 훅으로 읽고, 바꾸는 일은 sync.ts가 한다.
 export type State = {
@@ -8,6 +8,7 @@ export type State = {
   reviews: Review[];
   posts: Post[];
   users: PublicUser[];
+  records: TravelRecord[];
   rooms: Room[];
   notes: Note[];
   online: boolean; // 서버에 연결됐는지
@@ -15,7 +16,7 @@ export type State = {
   toast: Note | null; // 막 도착한 알림 (잠깐 보여 준다)
 };
 
-let st: State = { tours: [], apps: [], reviews: [], posts: [], users: [], rooms: [], notes: [], online: true, loaded: false, toast: null };
+let st: State = { tours: [], apps: [], reviews: [], posts: [], users: [], records: [], rooms: [], notes: [], online: true, loaded: false, toast: null };
 const subs = new Set<() => void>();
 
 export function patch(p: Partial<State>) {

@@ -19,8 +19,20 @@ export async function addTour(t: NewTour): Promise<string> {
   return r.id;
 }
 
-export async function applyTour(tourId: string, people: number) {
-  await api(`/tours/${tourId}/apply`, { body: { people } });
+export async function updateTour(id: string, t: NewTour) {
+  const photos = await Promise.all(t.photos.map(uploadPhoto));
+  await api(`/tours/${id}`, { method: 'PUT', body: { ...t, photos } });
+  await refreshAll();
+}
+
+export async function deleteTour(id: string) {
+  await api(`/tours/${id}`, { method: 'DELETE' });
+  await refreshAll();
+}
+
+// 가짜 결제를 마친 뒤 신청한다 (결제 화면에서 부른다)
+export async function applyTour(tourId: string, people: number, method = '카드') {
+  await api(`/tours/${tourId}/apply`, { body: { people, method } });
   await refreshAll();
 }
 

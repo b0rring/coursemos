@@ -17,7 +17,13 @@ export async function openRoom(withId: string, tourTitle = ''): Promise<string> 
 export async function sendMsg(roomId: string, text: string) {
   const r = await api<{ id: string; warn: string }>(`/rooms/${roomId}/messages`, { body: { text } });
   const rooms = get().rooms;
-  const msg = { id: r.id, mine: true, text, at: Date.now(), warn: r.warn };
+  const msg = { id: r.id, mine: true, text, at: Date.now(), warn: r.warn, read: false };
   // 실시간 메시지가 먼저 도착했을 수도 있어서 같은 id는 한 번만 넣는다
   patch({ rooms: rooms.map((x) => (x.id === roomId && !x.msgs.some((m) => m.id === r.id) ? { ...x, msgs: [...x.msgs, msg] } : x)) });
+}
+
+// 대화방을 열어 읽었다고 알린다 (상대 화면에 읽음이 뜬다)
+export async function markRead(roomId: string) {
+  await api(`/rooms/${roomId}/read`, { body: {} });
+  await refreshAll();
 }

@@ -2,7 +2,9 @@ import asyncio
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -14,12 +16,19 @@ from services import llm
 from services.match import match_tours
 from services.plan import organize_plan
 from services.safety import check_safety
-from services.translate import translate
 
 load_dotenv()
 app = FastAPI(title="코스모스")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(req: Request, exc: RequestValidationError):
+    print("422", req.method, req.url.path, req.headers.get("content-type"), exc.errors()[:2])
+    return JSONResponse(status_code=422, content={"detail": "요청 형식이 맞지 않아요. 앱을 최신으로 다시 열어 주세요"})
+
+
 app.mount("/files", StaticFiles(directory=UPLOADS), name="files")  # 올린 사진
 
 
@@ -75,16 +84,6 @@ class SafetyIn(BaseModel):
 @app.post("/safety")
 def safety(body: SafetyIn):
     return check_safety(body.text)
-
-
-class TranslateIn(BaseModel):
-    texts: list[str]
-    target: str  # ko, en, ja, zh
-
-
-@app.post("/translate")
-def translate_texts(body: TranslateIn):
-    return translate(body.texts, body.target)
 
 
 class MatchIn(BaseModel):

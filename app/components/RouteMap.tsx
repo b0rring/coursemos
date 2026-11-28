@@ -5,7 +5,7 @@ import { getKakaoKey } from '../lib/api';
 import type { Stop } from '../lib/data';
 import { C } from '../lib/theme';
 
-export type RouteMapHandle = { search: (q: string) => void };
+export type RouteMapHandle = { search: (q: string) => void; goTo: (lat: number, lng: number) => void };
 type Props = {
   stops: Stop[];
   height?: number;
@@ -49,6 +49,15 @@ window.setStops = function (stops) {
     map.setCenter(path[0]);
   }
 };
+let me;
+window.goTo = function (lat, lng) {
+  const p = new kakao.maps.LatLng(lat, lng);
+  if (me) me.setMap(null);
+  me = new kakao.maps.CustomOverlay({ position: p, content: '<div style="width:18px;height:18px;border-radius:9px;background:#6A3FC4;border:3px solid #fff;box-shadow:0 0 0 6px rgba(106,63,196,.25)"></div>', yAnchor: 0.5 });
+  me.setMap(map);
+  map.setLevel(5);
+  map.setCenter(p);
+};
 window.search = function (q) {
   ps.keywordSearch(q, (data, status) => {
     if (status === kakao.maps.services.Status.OK && data.length) send({ type: 'found', lat: Number(data[0].y), lng: Number(data[0].x), name: data[0].place_name });
@@ -74,7 +83,10 @@ const RouteMap = forwardRef<RouteMapHandle, Props>(function RouteMap({ stops, he
     if (ready) web.current?.injectJavaScript(`window.setStops(${JSON.stringify(stops.map((s) => ({ lat: s.lat, lng: s.lng })))});true;`);
   }, [ready, coords]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useImperativeHandle(ref, () => ({ search: (q) => web.current?.injectJavaScript(`window.search(${JSON.stringify(q)});true;`) }));
+  useImperativeHandle(ref, () => ({
+    search: (q) => web.current?.injectJavaScript(`window.search(${JSON.stringify(q)});true;`),
+    goTo: (lat, lng) => web.current?.injectJavaScript(`window.goTo(${lat},${lng});true;`),
+  }));
 
   const html = useMemo(() => (key ? page(key, !!onAdd) : ''), [key, !!onAdd]); // eslint-disable-line react-hooks/exhaustive-deps
 

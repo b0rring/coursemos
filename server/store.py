@@ -21,10 +21,13 @@ CREATE TABLE IF NOT EXISTS tours(id INTEGER PRIMARY KEY, owner_id INTEGER, title
 CREATE TABLE IF NOT EXISTS apps(id INTEGER PRIMARY KEY, tour_id INTEGER, user_id INTEGER, people INTEGER, status TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, tour_id INTEGER, user_id INTEGER, rating INTEGER, text TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, kind TEXT, body TEXT, photos TEXT, hue INTEGER, created REAL);
+CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY, user_id INTEGER, sido TEXT, sigungu TEXT, photo TEXT, created REAL, UNIQUE(user_id, sido, sigungu));
+CREATE TABLE IF NOT EXISTS last_pos(user_id INTEGER PRIMARY KEY, lat REAL, lng REAL, at REAL);
 CREATE TABLE IF NOT EXISTS likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id, user_id));
 CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, text TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY, a_id INTEGER, b_id INTEGER, tour_title TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, room_id INTEGER, sender_id INTEGER, text TEXT, warn TEXT DEFAULT '', created REAL);
+CREATE TABLE IF NOT EXISTS reads(room_id INTEGER, user_id INTEGER, last_id INTEGER, PRIMARY KEY(room_id, user_id));
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, link TEXT, is_read INTEGER DEFAULT 0, created REAL);
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, target TEXT, reason TEXT, created REAL);
 """
@@ -32,10 +35,14 @@ with _lock:
     _conn.executescript(SCHEMA)
     # 나중에 늘린 칸: 이미 있으면 건너뛴다
     for sql in (
+        "ALTER TABLE posts ADD COLUMN region TEXT DEFAULT ''",
+        "ALTER TABLE posts ADD COLUMN tags TEXT DEFAULT '[]'",
         "ALTER TABLE users ADD COLUMN bio TEXT DEFAULT ''",
         "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT ''",
         "ALTER TABLE tours ADD COLUMN tdate TEXT DEFAULT ''",
         "ALTER TABLE tours ADD COLUMN ttime TEXT DEFAULT ''",
+        "ALTER TABLE apps ADD COLUMN amount INTEGER DEFAULT 0",
+        "ALTER TABLE apps ADD COLUMN method TEXT DEFAULT ''",
     ):
         try:
             _conn.execute(sql)

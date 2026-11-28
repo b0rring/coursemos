@@ -1,13 +1,13 @@
 import { BASE, api, getToken } from './net';
 import { get, patch } from './state';
-import type { Application, Msg, Note, Post, PublicUser, Review, Room, Tour } from './types';
+import type { Application, Msg, Note, Post, PublicUser, Review, Room, Tour, TravelRecord } from './types';
 
 // 서버의 내용을 앱으로 가져오고, 실시간 연결(웹소켓)로 바뀐 것을 따라간다.
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshAll() {
   try {
-    const s = await api<{ tours: Tour[]; reviews: Review[]; posts: Post[]; apps: Application[]; users: PublicUser[] }>('/sync');
+    const s = await api<{ tours: Tour[]; reviews: Review[]; posts: Post[]; apps: Application[]; users: PublicUser[]; records: TravelRecord[] }>('/sync');
     patch({ ...s, online: true, loaded: true });
     if (getToken()) {
       const [r, n] = await Promise.all([api<{ rooms: Room[] }>('/rooms'), api<{ items: Note[] }>('/notifications')]);
@@ -49,7 +49,9 @@ export function connect() {
         const room = get().rooms.find((r) => r.id === m.roomId);
         if (!room) return void refreshAll(); // 처음 받는 대화방
         const msg = m.msg as Msg;
-        if (!room.msgs.some((x) => x.id === msg.id)) patch({ rooms: get().rooms.map((r) => (r.id === room.id ? { ...r, msgs: [...r.msgs, msg] } : r)) });
+        if (!room.msgs.some((x) => x.id === msg.id)) patch({ rooms: get().rooms.map((r) => (r.id === room.id ? { ...r, unread: r.unread + (msg.mine ? 0 : 1), msgs: [...r.msgs, msg] } : r)) });
+      } else if (m.t === 'read') {
+        soon(); // 상대가 읽었으니 내가 보낸 말에 읽음이 뜨게 다시 불러온다
       } else if (m.t === 'warn') {
         patch({ rooms: get().rooms.map((r) => (r.id === m.roomId ? { ...r, msgs: r.msgs.map((x) => (x.id === m.msgId ? { ...x, warn: m.warn } : x)) } : r)) });
       }

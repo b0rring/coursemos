@@ -116,6 +116,7 @@ def sync(authorization: str | None = Header(None)):
         comments.setdefault(c["post_id"], []).append({"id": str(c["id"]), "author": c["author"], "text": c["text"], "at": c["created"] * 1000})
     posts = [
         {"id": str(p["id"]), "title": p["title"], "kind": p["kind"], "body": p["body"], "photos": json.loads(p["photos"]), "hue": p["hue"],
+         "region": p["region"] or "", "tags": json.loads(p["tags"] or "[]"),
          "author": p["author"], "authorId": str(p["owner_id"]), "at": p["created"] * 1000, "likedBy": likes.get(p["id"], []), "comments": comments.get(p["id"], [])}
         for p in store.q("SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id=p.owner_id ORDER BY p.id DESC")
     ]
@@ -124,11 +125,13 @@ def sync(authorization: str | None = Header(None)):
         for a in store.q(
             "SELECT a.*, u.name AS name, t.owner_id AS owner FROM apps a JOIN users u ON u.id=a.user_id JOIN tours t ON t.id=a.tour_id "
             "WHERE a.user_id=? OR t.owner_id=? ORDER BY a.id DESC", (me_["id"], me_["id"])):
-            apps.append({"id": str(a["id"]), "tourId": str(a["tour_id"]), "people": a["people"], "at": a["created"] * 1000, "status": a["status"], "userId": str(a["user_id"]), "name": a["name"]})
+            apps.append({"id": str(a["id"]), "tourId": str(a["tour_id"]), "people": a["people"], "at": a["created"] * 1000, "status": a["status"], "userId": str(a["user_id"]), "name": a["name"], "amount": a["amount"] or 0, "method": a["method"] or ""})
     # 다른 사람에게 보여도 되는 정보만 (이메일은 빼고), 진행한 투어 수는 확정된 신청으로 센다
     done = {r["owner_id"]: r["n"] for r in store.q("SELECT t.owner_id, COUNT(*) AS n FROM apps a JOIN tours t ON t.id=a.tour_id WHERE a.status='확정' GROUP BY t.owner_id")}
     users = [{"id": str(u["id"]), "name": u["name"], "bio": u["bio"] or "", "avatar": u["avatar"] or "", "done": done.get(u["id"], 0)} for u in store.q("SELECT id, name, bio, avatar FROM users")]
-    return {"tours": tours, "reviews": reviews, "posts": posts, "apps": apps, "users": users}
+    records = [{"id": str(r["id"]), "userId": str(r["user_id"]), "sido": r["sido"], "sigungu": r["sigungu"], "photo": r["photo"], "at": r["created"] * 1000}
+               for r in store.q("SELECT * FROM records ORDER BY id DESC")]
+    return {"tours": tours, "reviews": reviews, "posts": posts, "apps": apps, "users": users, "records": records}
 
 
 def changed() -> None:
@@ -179,8 +182,46 @@ def add_tour(b: TourIn, authorization: str | None = Header(None)):
     return {"id": str(tid)}
 
 
+@router.put("/tours/{tid}")
+def edit_tour(tid: int, b: TourIn, authorization: str | None = Header(None)):
+    u = need(authorization)
+    t = store.one("SELECT owner_id FROM tours WHERE id=?", (tid,))
+    if not t or t["owner_id"] != u["id"]:
+        raise HTTPException(403, "내 투어만 고칠 수 있어요")
+    if not b.title.strip() or not b.region.strip() or not b.plan.strip() or b.price < 0 or b.capacity < 1 or not b.photos:
+        raise HTTPException(422, "투어 내용과 사진을 확인해 주세요")
+    try:
+        day = datetime.date.fromisoformat(b.date)
+        datetime.time.fromisoformat(b.time)
+    except ValueError:
+        raise HTTPException(422, "날짜와 시간을 확인해 주세요")
+    store.run(
+        "UPDATE tours SET title=?,region=?,price=?,days=?,capacity=?,plan=?,business=?,photos=?,stops=?,weekdays=?,tdate=?,ttime=? WHERE id=?",
+        (b.title.strip()[:80], b.region.strip()[:20], b.price, b.days[:20], b.capacity, b.plan.strip()[:3000], int(b.business), json.dumps(b.photos[:10]),
+         json.dumps(b.stops[:30], ensure_ascii=False), json.dumps([(day.weekday() + 1) % 7]), b.date, b.time[:5], tid),
+    )
+    changed()
+    return {"id": str(tid)}
+
+
+@router.delete("/tours/{tid}")
+def del_tour(tid: int, authorization: str | None = Header(None)):
+    u = need(authorization)
+    t = store.one("SELECT owner_id FROM tours WHERE id=?", (tid,))
+    if not t or t["owner_id"] != u["id"]:
+        raise HTTPException(403, "내 투어만 지울 수 있어요")
+    if store.one("SELECT id FROM apps WHERE tour_id=? AND status='확정'", (tid,)):
+        raise HTTPException(409, "확정된 신청이 있어서 지울 수 없어요")
+    store.run("DELETE FROM apps WHERE tour_id=?", (tid,))
+    store.run("DELETE FROM reviews WHERE tour_id=?", (tid,))
+    store.run("DELETE FROM tours WHERE id=?", (tid,))
+    changed()
+    return {"ok": True}
+
+
 class ApplyIn(BaseModel):
     people: int = 1
+    method: str = "카드"  # 가짜 결제 수단. 실제로 돈이 오가지 않는다
 
 
 @router.post("/tours/{tid}/apply")
@@ -195,8 +236,12 @@ def apply(tid: int, b: ApplyIn, authorization: str | None = Header(None)):
         raise HTTPException(422, f"인원은 1명에서 {t['capacity']}명 사이로 골라 주세요")
     if store.one("SELECT id FROM apps WHERE tour_id=? AND user_id=?", (tid, u["id"])):
         raise HTTPException(409, "이미 신청했어요")
-    store.run("INSERT INTO apps(tour_id,user_id,people,status,created) VALUES(?,?,?,?,?)", (tid, u["id"], b.people, "대기", time.time()))
-    notify(t["owner_id"], f"{u['name']}님이 '{t['title']}'에 {b.people}명으로 신청했어요", f"/tour/{tid}")
+    if t["tdate"] and t["tdate"] < datetime.date.today().isoformat():
+        raise HTTPException(422, "이미 지난 투어예요")
+    amount = t["price"]  # 금액은 투어 1회 기준이라 인원수를 곱하지 않는다
+    # 가짜 결제: 결제가 끝났다고 치고 신청을 만든다. 진행자가 확정하면 신청이 완료된다.
+    store.run("INSERT INTO apps(tour_id,user_id,people,status,created,amount,method) VALUES(?,?,?,?,?,?,?)", (tid, u["id"], b.people, "대기", time.time(), amount, b.method[:10]))
+    notify(t["owner_id"], f"{u['name']}님이 '{t['title']}'에 {b.people}명, {amount:,}원을 결제하고 신청했어요. 확정해 주세요", f"/profile")
     changed()
     return {"ok": True}
 
@@ -246,6 +291,8 @@ class PostIn(BaseModel):
     kind: str = "여행 이야기"
     body: str
     photos: list[str] = []
+    region: str = ""
+    tags: list[str] = []
 
 
 @router.post("/posts")
@@ -253,10 +300,93 @@ def add_post(b: PostIn, authorization: str | None = Header(None)):
     u = need(authorization)
     if not b.title.strip() or not b.body.strip():
         raise HTTPException(422, "제목과 내용을 적어 주세요")
-    pid = store.run("INSERT INTO posts(owner_id,title,kind,body,photos,hue,created) VALUES(?,?,?,?,?,?,?)",
-                    (u["id"], b.title.strip()[:80], b.kind[:20], b.body.strip()[:5000], json.dumps(b.photos[:10]), secrets.randbelow(360), time.time()))
+    tags = [t.strip().lstrip("#")[:12] for t in b.tags if t.strip().lstrip("#")][:5]
+    pid = store.run("INSERT INTO posts(owner_id,title,kind,body,photos,hue,created,region,tags) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (u["id"], b.title.strip()[:80], (tags[0] if tags else b.kind)[:20], b.body.strip()[:5000], json.dumps(b.photos[:10]), secrets.randbelow(360), time.time(),
+                     b.region.strip()[:30], json.dumps(tags, ensure_ascii=False)))
     changed()
     return {"id": str(pid)}
+
+
+# ---------- 여행 기록 (시군구 지도에 사진을 채운다) ----------
+
+
+class RecordIn(BaseModel):
+    sido: str
+    sigungu: str
+    photo: str
+
+
+@router.post("/records")
+def add_record(b: RecordIn, authorization: str | None = Header(None)):
+    u = need(authorization)
+    if not b.sido.strip() or not b.sigungu.strip() or not b.photo.startswith("/files/"):
+        raise HTTPException(422, "지역과 사진을 골라 주세요")
+    store.run("INSERT INTO records(user_id,sido,sigungu,photo,created) VALUES(?,?,?,?,?) "
+              "ON CONFLICT(user_id,sido,sigungu) DO UPDATE SET photo=excluded.photo, created=excluded.created",
+              (u["id"], b.sido.strip()[:10], b.sigungu.strip()[:20], b.photo, time.time()))
+    changed()
+    return {"ok": True}
+
+
+@router.delete("/records/{rid}")
+def del_record(rid: int, authorization: str | None = Header(None)):
+    u = need(authorization)
+    store.run("DELETE FROM records WHERE id=? AND user_id=?", (rid, u["id"]))
+    changed()
+    return {"ok": True}
+
+
+@router.put("/posts/{pid}")
+def edit_post(pid: int, b: PostIn, authorization: str | None = Header(None)):
+    u = need(authorization)
+    p = store.one("SELECT owner_id FROM posts WHERE id=?", (pid,))
+    if not p or p["owner_id"] != u["id"]:
+        raise HTTPException(403, "내 포스트만 고칠 수 있어요")
+    if not b.title.strip() or not b.body.strip():
+        raise HTTPException(422, "제목과 내용을 적어 주세요")
+    tags = [t.strip().lstrip("#")[:12] for t in b.tags if t.strip().lstrip("#")][:5]
+    store.run("UPDATE posts SET title=?,kind=?,body=?,photos=?,region=?,tags=? WHERE id=?",
+              (b.title.strip()[:80], (tags[0] if tags else b.kind)[:20], b.body.strip()[:5000], json.dumps(b.photos[:10]), b.region.strip()[:30], json.dumps(tags, ensure_ascii=False), pid))
+    changed()
+    return {"id": str(pid)}
+
+
+@router.delete("/posts/{pid}")
+def del_post(pid: int, authorization: str | None = Header(None)):
+    u = need(authorization)
+    p = store.one("SELECT owner_id FROM posts WHERE id=?", (pid,))
+    if not p or p["owner_id"] != u["id"]:
+        raise HTTPException(403, "내 포스트만 지울 수 있어요")
+    for q in ("DELETE FROM likes WHERE post_id=?", "DELETE FROM comments WHERE post_id=?", "DELETE FROM posts WHERE id=?"):
+        store.run(q, (pid,))
+    changed()
+    return {"ok": True}
+
+
+# ---------- 마지막 위치 (본인이 켠 경우에만, 사람마다 한 건을 덮어쓴다. 앱 안 어디에서도 남에게 보이지 않는다) ----------
+
+
+class PosIn(BaseModel):
+    lat: float
+    lng: float
+
+
+@router.post("/me/location")
+def save_pos(b: PosIn, authorization: str | None = Header(None)):
+    u = need(authorization)
+    if not (-90 <= b.lat <= 90 and -180 <= b.lng <= 180):
+        raise HTTPException(422, "위치를 확인해 주세요")
+    store.run("INSERT INTO last_pos(user_id,lat,lng,at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET lat=excluded.lat,lng=excluded.lng,at=excluded.at",
+              (u["id"], b.lat, b.lng, time.time()))
+    return {"ok": True}
+
+
+@router.delete("/me/location")
+def clear_pos(authorization: str | None = Header(None)):
+    u = need(authorization)
+    store.run("DELETE FROM last_pos WHERE user_id=?", (u["id"],))
+    return {"ok": True}
 
 
 @router.post("/posts/{pid}/like")
@@ -301,15 +431,25 @@ def outside_warning(text: str) -> str:
     return OUTSIDE_WARN if OUTSIDE.search(text) else ""
 
 
-def msg_json(m: dict, me_id: int) -> dict:
-    return {"id": str(m["id"]), "mine": m["sender_id"] == me_id, "text": m["text"], "at": m["created"] * 1000, "warn": m["warn"] or ""}
+def last_read(room_id: int, uid: int) -> int:
+    row = store.one("SELECT last_id FROM reads WHERE room_id=? AND user_id=?", (room_id, uid))
+    return row["last_id"] if row else 0
+
+
+def msg_json(m: dict, me_id: int, other_last: int = 0) -> dict:
+    mine = m["sender_id"] == me_id
+    # read: 내가 보낸 말을 상대가 읽었는지
+    return {"id": str(m["id"]), "mine": mine, "text": m["text"], "at": m["created"] * 1000, "warn": m["warn"] or "", "read": mine and m["id"] <= other_last}
 
 
 def room_json(r: dict, me_id: int) -> dict:
     other = r["b_id"] if r["a_id"] == me_id else r["a_id"]
     o = store.one("SELECT id, name FROM users WHERE id=?", (other,)) or {"id": other, "name": "알 수 없음"}
     msgs = store.q("SELECT * FROM messages WHERE room_id=? ORDER BY id", (r["id"],))
-    return {"id": str(r["id"]), "withId": str(o["id"]), "withName": o["name"], "tourTitle": r["tour_title"] or "", "msgs": [msg_json(m, me_id) for m in msgs]}
+    other_last, my_last = last_read(r["id"], other), last_read(r["id"], me_id)
+    unread = sum(1 for m in msgs if m["sender_id"] != me_id and m["id"] > my_last)
+    return {"id": str(r["id"]), "withId": str(o["id"]), "withName": o["name"], "tourTitle": r["tour_title"] or "", "unread": unread,
+            "msgs": [msg_json(m, me_id, other_last) for m in msgs]}
 
 
 @router.get("/rooms")
@@ -362,13 +502,27 @@ def send(rid: int, b: MsgIn, bg: BackgroundTasks, authorization: str | None = He
     mid = store.run("INSERT INTO messages(room_id,sender_id,text,warn,created) VALUES(?,?,?,?,?)", (rid, u["id"], text, warn, time.time()))
     members = [r["a_id"], r["b_id"]]
     m = store.one("SELECT * FROM messages WHERE id=?", (mid,))
-    for uid in members:
-        hub.push([uid], {"t": "msg", "roomId": str(rid), "msg": msg_json(m, uid), "withName": u["name"] if uid != u["id"] else None})
     other = r["b_id"] if r["a_id"] == u["id"] else r["a_id"]
+    for uid in members:
+        hub.push([uid], {"t": "msg", "roomId": str(rid), "msg": msg_json(m, uid, last_read(rid, other)), "withName": u["name"] if uid != u["id"] else None})
     notify(other, f"{u['name']}님의 새 메시지: {text[:30]}", f"/chat/{rid}")
     if not warn:
         bg.add_task(ai_check, rid, mid, text, members)
     return {"id": str(mid), "warn": warn}
+
+
+@router.post("/rooms/{rid}/read")
+def read_room(rid: int, authorization: str | None = Header(None)):
+    """대화방을 열어 상대의 말을 읽었다고 기록하고, 상대에게 알린다 (상대 화면에 "읽음"이 뜬다)."""
+    u = need(authorization)
+    r = store.one("SELECT * FROM rooms WHERE id=?", (rid,))
+    if not r or u["id"] not in (r["a_id"], r["b_id"]):
+        raise HTTPException(403, "내 대화방이 아니에요")
+    last = (store.one("SELECT MAX(id) AS m FROM messages WHERE room_id=?", (rid,)) or {}).get("m") or 0
+    store.run("INSERT INTO reads(room_id,user_id,last_id) VALUES(?,?,?) ON CONFLICT(room_id,user_id) DO UPDATE SET last_id=excluded.last_id", (rid, u["id"], last))
+    other = r["b_id"] if r["a_id"] == u["id"] else r["a_id"]
+    hub.push([other], {"t": "read", "roomId": str(rid)})
+    return {"ok": True}
 
 
 # ---------- 알림, 신고, 사진 ----------

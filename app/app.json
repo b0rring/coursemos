@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "코스모스",
+    "name": "coursemos",
     "slug": "coursemos",
     "scheme": "coursemos",
     "version": "1.0.0",
@@ -12,6 +12,15 @@
         "expo-image-picker",
         {
           "photosPermission": "투어와 포스트 사진을 고르기 위해 앨범을 사용해요."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "내 주변 투어를 찾고 지도에서 내 위치를 보여 주기 위해 위치를 사용해요.",
+          "locationAlwaysAndWhenInUsePermission": "안전을 위해 앱을 닫아도 마지막 위치를 저장해요. 설정에서 언제든 끌 수 있어요.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       "expo-video",

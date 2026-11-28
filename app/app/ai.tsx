@@ -1,18 +1,16 @@
-import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Chip from '../components/Chip';
-import LangPicker from '../components/LangPicker';
+import Header from '../components/Header';
 import MatchPanel from '../components/MatchPanel';
-import { organizePlan, planText, safetyCheck, translateTexts } from '../lib/api';
-import { useLang } from '../lib/lang';
+import { organizePlan, planText, safetyCheck } from '../lib/api';
 import { C, PAGE } from '../lib/theme';
 
-const TABS = ['투어 매칭', '번역', '계획서 정리', '안전 감지'] as const;
+const TABS = ['투어 매칭', '계획서 정리', '안전 감지'] as const;
 type Tab = (typeof TABS)[number];
 
-// 입력 하나를 AI에 보내고 결과 글을 보여 주는 도구 (번역, 계획서 정리, 안전 감지가 같이 쓴다)
-function Tool({ ph, button, run }: { ph: string; button: string; run: (text: string) => Promise<string> }) {
+// 입력 하나를 AI에 보내고 결과 글을 보여 주는 도구 (계획서 정리, 안전 감지가 같이 쓴다)
+function Tool({ title, sub, ph, button, run, danger }: { title: string; sub: string; ph: string; button: string; run: (text: string) => Promise<string>; danger?: (out: string) => boolean }) {
   const [text, setText] = useState('');
   const [out, setOut] = useState('');
   const [err, setErr] = useState('');
@@ -28,42 +26,53 @@ function Tool({ ph, button, run }: { ph: string; button: string; run: (text: str
     }
     setBusy(false);
   };
+  const warn = !!out && !!danger?.(out);
   return (
     <View style={{ gap: 12 }}>
-      <TextInput style={s.input} placeholder={ph} multiline value={text} onChangeText={setText} />
+      <Text style={s.h2}>{title}</Text>
+      <Text style={s.sub}>{sub}</Text>
+      <TextInput style={s.input} placeholder={ph} placeholderTextColor={C.sub} multiline value={text} onChangeText={setText} />
       <Pressable style={[s.go, (busy || !text.trim()) && { opacity: 0.5 }]} disabled={busy || !text.trim()} onPress={go} accessibilityRole="button">
         <Text style={s.goText}>{busy ? 'AI가 처리하고 있어요' : button}</Text>
       </Pressable>
       {!!err && <Text style={s.err}>{err}</Text>}
-      {!!out && <Text style={s.out} selectable>{out}</Text>}
+      {!!out && (
+        <View style={warn ? s.warnBox : s.out}>
+          <Text style={[s.outText, warn && { color: C.warnText }]} selectable>{out}</Text>
+        </View>
+      )}
       <Text style={s.note}>결과는 참고용으로만 사용해 주세요.</Text>
     </View>
   );
 }
 
-// AI 도우미: 투어 매칭, 번역, 계획서 정리, 안전 감지를 한곳에서
+// AI 도우미: 투어 매칭, 계획서 정리, 안전 감지를 한곳에서
 export default function Ai() {
   const [tab, setTab] = useState<Tab>('투어 매칭');
-  const lang = useLang();
   return (
-    <>
-      <Stack.Screen options={{ headerShown: true, title: 'AI 도우미', headerBackTitle: '뒤로' }} />
-      <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: PAGE, gap: 14 }} keyboardShouldPersistTaps="handled">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {TABS.map((t) => <Chip key={t} label={t} on={tab === t} onPress={() => setTab(t)} />)}
-        </ScrollView>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header title="AI 도우미" />
+      <ScrollView contentContainerStyle={{ padding: PAGE, paddingBottom: 48, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {TABS.map((t) => <Chip key={t} label={t} tone="dark" on={tab === t} onPress={() => setTab(t)} />)}
+        </View>
         {tab === '투어 매칭' && <MatchPanel />}
-        {tab === '번역' && (
-          <>
-            <LangPicker />
-            <Tool ph="번역할 글을 적어 주세요" button="번역하기" run={async (t) => (await translateTexts([t], lang))[0]} />
-          </>
+        {tab === '계획서 정리' && (
+          <Tool
+            title="계획서를 시간표로"
+            sub="시간과 장소를 대충 적으면 일정표로 정리해요. 투어 등록 화면에서도 쓸 수 있어요."
+            ph="예: 10시에 시장에서 모여서 골목 걷고 점심은 각자"
+            button="시간표로 정리하기"
+            run={async (t) => planText(await organizePlan('', t))}
+          />
         )}
-        {tab === '계획서 정리' && <Tool ph="시간과 장소를 대충 적어 주세요. 예: 10시에 시장에서 모여서 골목 걷고 점심은 각자" button="시간표로 정리하기" run={async (t) => planText(await organizePlan('', t))} />}
         {tab === '안전 감지' && (
           <Tool
+            title="이 메시지, 괜찮을까요?"
+            sub="채팅에서는 자동으로 확인해요. 여기서는 직접 붙여 넣어 확인할 수 있어요."
             ph="채팅에서 받은 메시지를 붙여 넣어 보세요"
             button="안전한지 확인하기"
+            danger={(o) => o.startsWith('주의')}
             run={async (t) => {
               const r = await safetyCheck(t);
               if (!r) throw new Error('확인하지 못했어요. 서버 연결을 확인해 주세요');
@@ -72,15 +81,19 @@ export default function Ai() {
           />
         )}
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  input: { minHeight: 120, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, padding: 14, fontSize: 16, textAlignVertical: 'top' },
-  go: { minHeight: 52, borderRadius: 14, backgroundColor: '#5B3FD0', alignItems: 'center', justifyContent: 'center' },
-  goText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  h2: { fontSize: 22, fontWeight: '900', letterSpacing: -0.4, color: C.text },
+  sub: { fontSize: 14, color: C.sub },
+  input: { minHeight: 120, borderRadius: 16, borderWidth: 1.5, borderColor: C.chip, backgroundColor: C.card, padding: 14, fontSize: 15, lineHeight: 22, color: C.text, textAlignVertical: 'top' },
+  go: { height: 54, borderRadius: 14, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' },
+  goText: { color: '#fff', fontSize: 16, fontWeight: '800' },
   err: { color: C.warn, fontSize: 15, fontWeight: '700' },
-  out: { backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 14, fontSize: 16, lineHeight: 24, color: C.text },
-  note: { fontSize: 13, color: C.sub },
+  out: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14 },
+  warnBox: { backgroundColor: C.warnSoft, borderRadius: 14, padding: 14 },
+  outText: { fontSize: 15, lineHeight: 23, color: C.body },
+  note: { fontSize: 12, color: C.sub },
 });
