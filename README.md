@@ -5,8 +5,8 @@
 이름은 "코스를 모으다"에서 따왔고, 상징은 꽃잎 8장의 코스모스 꽃입니다.
 
 ## 체험 링크
-- Metro: exps://c-b0rring-95r9t5-mwzonjai0yw12zen.on.expo.app
-- Web: https://c-b0rring-95r9t5-mwzonjai0yw12zen.on.expo.app
+- Metro: exps://c-b0rring-95r9t5-mwzs4tvnga4p63fg.on.expo.app
+- Web: https://c-b0rring-95r9t5-mwzs4tvnga4p63fg.on.expo.app
 
 ## 주요 기능
 
